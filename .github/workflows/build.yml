@@ -1,0 +1,71 @@
+name: Build and release
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: build-${{ github.ref }}
+env:
+  GODOT_VERSION: 4.6.3-stable # newer versions need macOS 13 on Apple silicon
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot
+        run: |
+          mkdir ~/godot && cd ~/godot
+          from=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION
+          curl -sSfLO $from/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          curl -sSfLO $from/Godot_v${GODOT_VERSION}_export_templates.tpz
+          curl -sSfL $from/SHA512-SUMS.txt | grep -E " +Godot_v${GODOT_VERSION}_(linux.x86_64.zip|export_templates.tpz)$" | sha512sum -c
+          unzip -q Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          to=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p $to
+          unzip -qj Godot_v${GODOT_VERSION}_export_templates.tpz templates/macos.zip templates/version.txt -d $to
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> $GITHUB_ENV
+      - name: Run the checks
+        run: |
+          $GODOT --headless --path . --import
+          timeout 300 $GODOT --headless --path . res://tests/run_tests.tscn
+      - name: Build the app, and an old version to update from
+        run: |
+          tools/build.sh build/Bridge-Scorer-Mac.zip
+          tools/build.sh build/old.zip http://127.0.0.1:8765
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: build/*.zip
+  update-on-mac:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: build }
+      - run: tools/test_update_mac.sh build/old.zip build/Bridge-Scorer-Mac.zip 8765
+  release:
+    needs: [build, update-on-mac]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: build }
+      - name: Publish this version if it isn't out yet
+        run: |
+          version=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "Version $version is already out."
+            exit 0
+          fi
+          awk -v want="## $version" '$0 == want {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md says nothing about $version."; exit 1; }
+          gh release create "v$version" build/Bridge-Scorer-Mac.zip --target "$GITHUB_SHA" --title "Bridge Scorer $version" --notes-file notes.md
