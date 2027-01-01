@@ -1,0 +1,20 @@
+name: Probe
+on: { push: { branches: [claude/project-thread-48dvwc] } }
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          curl -sSfLO https://github.com/godotengine/godot-builds/releases/download/4.6.3-stable/Godot_v4.6.3-stable_win64.exe.zip
+          unzip -q Godot*.zip -d ../g
+          g=../g/Godot_v4.6.3-stable_win64_console.exe
+          $g --headless --path . --import >/dev/null 2>&1
+          timeout 90 $g --path . res://tests/probe.tscn || true
+          pip install -q pillow
+          powershell -c "Get-Process | ? MainWindowTitle | select Name,MainWindowTitle"
+          python -c "from PIL import ImageGrab; ImageGrab.grab().save('probe-screen.png')"
+      - uses: actions/upload-artifact@v4
+        with: { name: probe, path: probe-*.png }
