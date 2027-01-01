@@ -28,6 +28,12 @@ for _ in $(seq 60); do
 		codesign --verify --deep --strict "$app"
 		[ ! -e "$data/updates" ] || { echo "The old version was not cleared away"; exit 1; }
 		echo "Updated to $version, and it opened."
+		pkill -f "$app/Contents/MacOS" || true
+		"$app/Contents/MacOS/"* & running=$!
+		sleep 8
+		kill -INT $running # Godot closes the app as usual
+		wait $running || { echo "It crashed while closing."; exit 1; }
+		echo "It closed without crashing."
 		exit 0
 	fi
 	sleep 1
