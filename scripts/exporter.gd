@@ -3,11 +3,59 @@ class_name Exporter
 
 const CSS := "body{font:14px -apple-system,Helvetica,Arial,sans-serif;color:#1c2b26;margin:32px;max-width:960px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:28px 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:4px 0;color:#53635d}table{border-collapse:collapse;width:100%}th{text-align:left;font-size:12px;color:#53635d;border-bottom:2px solid #1f6b52;padding:4px 8px}td{border-bottom:1px solid #dde4e1;padding:4px 8px}.n{text-align:right;font-variant-numeric:tabular-nums}.b{break-inside:avoid}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.key{columns:2;column-gap:28px}.key b{display:inline-block;width:24px}.new{break-before:page}@media print{body{margin:0;font-size:11px}}"
 
-static func folder(club: Dictionary, event: Dictionary) -> String:
+## Where results go: the folder chosen in Settings, or the usual one.
+static func folder() -> String:
+	return Store.data.results_folder if Store.data.results_folder != "" else usual_folder()
+
+static func usual_folder() -> String:
 	var base := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 	if base == "":
 		base = ProjectSettings.globalize_path("user://")
-	return base.path_join("Bridge Scorer").path_join(safe(club.name)).path_join(safe("%s %s %d" % [event.date, event.name, event.id]))
+	return base.path_join("Bridge Scorer")
+
+## A name for use inside a file name: "Duplicate Friday 1" becomes "duplicate-friday-1".
+static func slug(s: String) -> String:
+	var out := RegEx.create_from_string("['’]").sub(s.to_lower(), "", true)
+	out = RegEx.create_from_string("[^\\p{L}\\p{M}\\p{N}]+").sub(out, "-", true)
+	return out.left(80).trim_prefix("-").trim_suffix("-")
+
+## Such as 2026-12-11-duplicate-friday-1-results.html, where what is "results.html".
+static func event_file(event: Dictionary, what: String) -> String:
+	var same_day := []
+	for c in Store.data.clubs:
+		same_day += c.events.filter(func(e): return e.date == event.date)
+	return "%s-%s-%s" % [event.date, _unique(event, same_day, "event"), what]
+
+## Dated by the last event that counts, so printing the same rankings again replaces the file.
+static func season_file(club: Dictionary, season: Dictionary, what: String) -> String:
+	var done: Array = Season.compute(club, season).done
+	var date: String = done[-1].event.date if not done.is_empty() else Calendar.today()
+	var all := []
+	for c in Store.data.clubs:
+		all += c.seasons
+	return "%s-%s-%s" % [date, _unique(season, all, "season"), what]
+
+## Everything goes in one folder, so when names are the same, the ones added later get -2, -3 and so on.
+static func _unique(x: Dictionary, among: Array, unnamed: String) -> String:
+	var list := among.duplicate()
+	list.sort_custom(func(a, b): return a.id < b.id)
+	var used := {}
+	for y in list:
+		var base := slug(y.name) if slug(y.name) != "" else unnamed
+		var t := base
+		var n := 2
+		while used.has(t):
+			t = "%s-%d" % [base, n]
+			n += 1
+		if y.id == x.id:
+			return t
+		used[t] = true
+	return slug(x.name) if slug(x.name) != "" else unnamed
+
+## Browsers suggest a page's title as the file name when saving it as a PDF.
+static func titled(page: String, title: String) -> String:
+	var from := page.find("<title>") + 7
+	return page.left(from) + esc(title) + page.substr(page.find("</title>"))
 
 static func safe(s: String) -> String:
 	var out := ""
@@ -124,9 +172,6 @@ static func movement_html(club: Dictionary, event: Dictionary) -> String:
 				h += _tr([r + 1, "%d  %s" % [c[0], Store.pair_name(club, event, c[0])], "%d  %s" % [c[1], Store.pair_name(club, event, c[1])], Movement.set_label(m, c[2])])
 		h += "</table></div>"
 	return _page("%s table cards" % event.name, h)
-
-static func season_folder(club: Dictionary, season: Dictionary) -> String:
-	return folder(club, {"date": "Season", "name": season.name, "id": season.id})
 
 static func season_html(club: Dictionary, season: Dictionary) -> String:
 	var c := Season.compute(club, season)

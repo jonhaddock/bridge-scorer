@@ -4,11 +4,17 @@ extends HBoxContainer
 
 var app
 
-func send(dir: String, files: Dictionary, open: String) -> void:
+func send(files: Dictionary, open: String) -> void:
+	var dir := Exporter.folder()
+	if Store.data.results_folder != "" and not DirAccess.dir_exists_absolute(dir):
+		app.tell("The results folder isn't there any more, so nothing was saved:\n%s\nReconnect its disk, or choose another folder in Settings." % dir)
+		return
 	if Store.data.print_pdf and open.ends_with(".html"):
 		var page: String = files[open]
 		open = open.get_basename() + ".pdf"
 		files = {open: Pdf.from_html(page)}
+	elif open.ends_with(".html"):
+		files[open] = Exporter.titled(files[open], open.get_basename())
 	var err := Exporter.write(dir, files)
 	if err != "":
 		app.tell(err)

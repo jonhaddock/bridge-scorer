@@ -31,7 +31,7 @@ func _ready() -> void:
 	load_data()
 
 func blank() -> Dictionary:
-	return {"next_id": 1, "current_club": 0, "show_boards": true, "print_pdf": false, "updates": "ask", "skip_update": "", "clubs": [], "movements": []}
+	return {"next_id": 1, "current_club": 0, "show_boards": true, "print_pdf": false, "results_folder": "", "updates": "ask", "skip_update": "", "clubs": [], "movements": []}
 
 # ---------- Loading ----------
 
@@ -114,6 +114,7 @@ func _load_folders(settings: Dictionary) -> void:
 	data.current_club = settings.get("current_club", 0)
 	data.show_boards = settings.get("show_boards", true)
 	data.print_pdf = settings.get("print_pdf", false)
+	data.results_folder = settings.get("results_folder", "")
 	data.updates = settings.get("updates", "ask")
 	data.skip_update = settings.get("skip_update", "")
 	if club() == null and not data.clubs.is_empty():
@@ -239,9 +240,9 @@ func _records() -> Array:
 				"print": [e, _season_name(c, e)].hash(), "body": _event_body.bind(c, e)})
 	out.append({"key": "movements", "dir": "", "print": data.movements.hash(),
 		"body": func(): return {"movements": data.movements}})
-	out.append({"key": "settings", "dir": "", "print": [data.next_id, data.current_club, data.show_boards, data.print_pdf, data.updates, data.skip_update].hash(),
+	out.append({"key": "settings", "dir": "", "print": [data.next_id, data.current_club, data.show_boards, data.print_pdf, data.results_folder, data.updates, data.skip_update].hash(),
 		"body": func(): return {"next_id": data.next_id, "current_club": data.current_club, "show_boards": data.show_boards, "print_pdf": data.print_pdf,
-			"updates": data.updates, "skip_update": data.skip_update}})
+			"results_folder": data.results_folder, "updates": data.updates, "skip_update": data.skip_update}})
 	return out
 
 func _club_body(c: Dictionary) -> Dictionary:
