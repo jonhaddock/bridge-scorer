@@ -154,6 +154,14 @@ func matchpointing() -> void:
 	# Sit-out: the last pair is missing.
 	var h := make_event(Movement.howell(4), 3)
 	h.pairs[7] = [0, 0]
+	var all := Matchpoints.schedule(h, true)
+	var out := all.filter(func(r): return r.sit_out)
+	eq(out.size(), 21, "the sit-outs, when asked for")
+	ok(out.all(func(r): return 8 in [r.ns, r.ew]), "all against the missing pair")
+	eq(all.filter(func(r): return not r.sit_out), Matchpoints.schedule(h), "and otherwise the same")
+	h.pairs[6] = [0, 0]
+	eq(Matchpoints.schedule(h, true).filter(func(r): return r.sit_out).size(), 36, "an empty table isn't a sit-out")
+	h.pairs[6] = [13, 14]
 	for r in Matchpoints.schedule(h):
 		h.results[r.key] = "P"
 	var hc := Matchpoints.compute(h)

@@ -30,7 +30,7 @@ Your clubs, events and settings are kept. Nothing about them is sent: the app on
 1. Add your club, then its members (one by one, or paste a list).
 2. Under Events, create an event. Type the date or pick it from the calendar beside it. **Change date** and **Rename** at the top of the event correct it later. Click members in partner order, or drag them into place. Drag a player onto another to swap them, or a pair by its number (≡) to swap seats. Dragging back to the members list takes someone out.
 3. Set the number of tables and boards, and choose a movement.
-4. Enter scores by board or by table and round. Press Return or the Down key to go to the next one, and Up to go back a line.
+4. Enter scores by board or by table and round. Press Return or the Down key to go to the next one, and Up to go back a line. When a pair has no opponents, its boards show greyed out as Not played, and there is nothing to type for them.
 5. On the Results page, print any of these. Each opens in your web browser, ready to print. Tick **Print straight to PDF** to make an A4 PDF file instead, which opens in Preview. The app remembers your choice, and it applies to the table cards too.
    - **Print ranking**: the final placings.
    - **Print boards**: every result on each board, with matchpoints.

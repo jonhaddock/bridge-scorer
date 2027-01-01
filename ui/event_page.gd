@@ -17,7 +17,7 @@ var want_tables := 0
 var want_boards := 24
 # scores
 var by_board := true
-var place := 0
+var place := -1 # -1 starts at the first one with something to type
 var entry_rows := []
 var progress: Label
 
@@ -501,13 +501,24 @@ func _groups(rows: Array) -> Array:
 	out.sort_custom(func(a, b): return a.key < b.key)
 	return out
 
+## The next board or table with something to type, or -1. A pair without opponents has nothing.
+func _next_place(groups: Array, after: int) -> int:
+	for i in range(after + 1, groups.size()):
+		if groups[i].rows.any(func(r): return not r.sit_out):
+			return i
+	return -1
+
 func _scores() -> void:
 	entry_rows = []
-	var res := Matchpoints.compute(event)
-	var groups := _groups(res.rows)
-	if groups.is_empty():
+	var played := {}
+	for r in Matchpoints.compute(event).rows:
+		played[r.key] = r
+	var groups := _groups(Matchpoints.schedule(event, true).map(func(r): return played.get(r.key, r)))
+	if played.is_empty():
 		body.add_child(Ui.label("There is nothing to score yet. Add players first.", Ui.MUTED))
 		return
+	if place < 0:
+		place = _next_place(groups, -1)
 	place = clampi(place, 0, groups.size() - 1)
 	var g: Dictionary = groups[place]
 	var bar := Ui.row()
@@ -518,7 +529,7 @@ func _scores() -> void:
 	mode.select(0 if by_board else 1)
 	mode.item_selected.connect(func(i):
 		by_board = i == 0
-		place = 0
+		place = -1
 		_draw_tab())
 	bar.add_child(mode)
 	var prev := Ui.button("‹", _move_to.bind(place - 1))
@@ -527,8 +538,9 @@ func _scores() -> void:
 	bar.add_child(prev)
 	var pick := OptionButton.new()
 	for i in groups.size():
-		var left: int = groups[i].rows.filter(func(r): return r.res.kind in ["empty", "error"]).size()
-		pick.add_item(("Board %d" % groups[i].key if by_board else "Round %d, table %d" % groups[i].key) + ("  ✓" if left == 0 else ""))
+		var to_play: Array = groups[i].rows.filter(func(r): return not r.sit_out)
+		var left: int = to_play.filter(func(r): return r.res.kind in ["empty", "error"]).size()
+		pick.add_item(("Board %d" % groups[i].key if by_board else "Round %d, table %d" % groups[i].key) + ("  not played" if to_play.is_empty() else "  ✓" if left == 0 else ""))
 	pick.select(place)
 	pick.item_selected.connect(_move_to)
 	bar.add_child(pick)
@@ -566,6 +578,9 @@ func _scores() -> void:
 		line.add_child(Ui.cell(str(r.table) if by_board else Score.vulnerability(r.board), 48))
 		line.add_child(Ui.players(r.ns, Store.pair_name(club, event, r.ns)))
 		line.add_child(Ui.players(r.ew, Store.pair_name(club, event, r.ew)))
+		if r.sit_out:
+			_sit_out(line)
+			continue
 		var e := Ui.edit(r.text, "", 130)
 		line.add_child(e)
 		var it := {"row": r, "edit": e, "kept": r.text, "gone": false, "reads": Ui.cell("", 180), "score": Ui.cell("", 66, Ui.INK, true),
@@ -580,14 +595,27 @@ func _scores() -> void:
 		entry_rows.append(it)
 		e.text_changed.connect(func(_t): _show_reading(it))
 		e.focus_exited.connect(_keep.bind(it))
-		e.text_submitted.connect(_submit.bind(i))
-		e.gui_input.connect(_arrow_keys.bind(i))
+		e.text_submitted.connect(_submit.bind(entry_rows.size() - 1))
+		e.gui_input.connect(_arrow_keys.bind(entry_rows.size() - 1))
 	_show_marks()
 	for it in entry_rows:
 		if it.edit.text == "":
 			_type_in.call_deferred(it.edit)
 			return
-	_type_in.call_deferred(entry_rows[0].edit)
+	if not entry_rows.is_empty():
+		_type_in.call_deferred(entry_rows[0].edit)
+
+## Greys out the line of a pair with no opponents. It has no box, so Return and the arrow keys pass it by.
+func _sit_out(line: HBoxContainer) -> void:
+	var note := Ui.edit("Not played", "", 130)
+	note.editable = false
+	note.add_theme_color_override("font_uneditable_color", Ui.INK) # the whole line is faded below
+	note.focus_mode = FOCUS_NONE
+	note.mouse_filter = MOUSE_FILTER_IGNORE
+	line.add_child(note)
+	for w in [180, 66, 52, 52]: # the empty columns, so the names line up with the other lines
+		line.add_child(Ui.cell("", w))
+	line.modulate.a = 0.5
 
 func _move_to(i: int) -> void:
 	for it in entry_rows:
@@ -633,9 +661,9 @@ func _submit(_t: String, i: int) -> void:
 	if i + 1 < entry_rows.size():
 		_type_in(entry_rows[i + 1].edit)
 	else:
-		var n := _groups(Matchpoints.schedule(event)).size()
-		if place + 1 < n:
-			_move_to(place + 1)
+		var n := _next_place(_groups(Matchpoints.schedule(event, true)), place)
+		if n >= 0:
+			_move_to(n)
 		else:
 			_draw_tab()
 
