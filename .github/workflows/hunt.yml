@@ -21,11 +21,16 @@ jobs:
           echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> $GITHUB_ENV
       - run: |
           out=$PWD/build; mkdir -p $out
-          for v in bfae97c 74bc830; do
-            git worktree add /tmp/$v $v; cp hunt/driver.gd /tmp/$v/scripts/driver.gd
-            sed -i 's|^\[autoload\]|[autoload]\n\nDriver="*res://scripts/driver.gd"|' /tmp/$v/project.godot
-            (cd /tmp/$v && bash tools/build.sh $out/$v.zip)
-          done
+          for v in 74bc830 0e39f34; do for old in "" -old; do
+            d=/tmp/$v$old; git worktree add --detach $d $v; cp hunt/driver.gd $d/scripts/driver.gd
+            sed -i 's|^\[autoload\]|[autoload]\n\nDriver="*res://scripts/driver.gd"|' $d/project.godot
+            if [ -n "$old" ]; then
+              u=http://127.0.0.1:8765
+              sed -i "s|^config/version=.*|config/version=\"0.0.1\"|; s|^repository=.*|repository=\"test/app\"\napi=\"$u\"\nsite=\"$u\"|" $d/project.godot
+              sed -i 's|^application/short_version=.*|application/short_version="0.0.1"|; s|^application/version=.*|application/version="0.0.1"|' $d/export_presets.cfg
+            fi
+            (cd $d && bash tools/build.sh $out/$v$old.zip)
+          done; done
       - uses: actions/upload-artifact@v4
         with: { name: app, path: build/*.zip }
   mac:
@@ -36,19 +41,6 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: app, path: build }
-      - run: |
-          set +e
-          data="$HOME/Library/Application Support/Godot/app_userdata/Bridge Scorer"; mkdir -p "$data"
-          for v in bfae97c 74bc830; do mkdir -p /tmp/$v; ditto -x -k build/$v.zip /tmp/$v; done
-          cat > ent.plist <<X
-          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.get-task-allow</key><true/></dict></plist>
-          X
-          for v in bfae97c 74bc830; do for m in offline updates quit-1; do
-            rm -rf "$data"; mkdir -p "$data/data"; echo "$m" | sed 's/quit-/quit /' > "$data/drive.txt"
-            [ $m = offline ] && echo '{"updates":"off"}' > "$data/data/settings.json"
-            bin=$(ls /tmp/$v/*.app/Contents/MacOS/*); "$bin" > /tmp/out.txt 2>&1; echo "RESULT $v $m exit $?"; grep "DRIVER\|ERR\|terminating" /tmp/out.txt | tail -5
-          done; done
-          rm -rf "$data"; mkdir -p "$data"; echo "updates" > "$data/drive.txt"
-          codesign -f -s - --entitlements ent.plist "/tmp/74bc830/Bridge Scorer.app"
-          bin=$(ls /tmp/74bc830/*.app/Contents/MacOS/*)
-          perl -e 'alarm 120; exec @ARGV' lldb -b -o "breakpoint set -n __cxa_throw" -o run -o bt -o quit "$bin" 2>&1 | tail -50
+      - uses: actions/checkout@v4
+        with: { path: src }
+      - run: bash src/hunt/mac.sh
