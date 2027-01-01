@@ -20,7 +20,7 @@ func _ready() -> void:
 	print("said: ", o.get_children().map(func(x): return x.text))
 	print("dialogs: ", app.get_children().filter(func(x): return x is AcceptDialog).map(func(x): return x.dialog_text))
 	print("show: ", OS.shell_show_in_file_manager(Exporter.folder().path_join("probe é.html")))
-	await Updater.check()
-	print("updater ", Updater.state, Updater.problem, Updater.latest.get("version"))
-	await get_tree().create_timer(5).timeout
+	o.send({"probe é.csv.txt": "hello"}, "probe é.csv.txt")
+	print("dialogs: ", app.get_children().filter(func(x): return x is AcceptDialog).map(func(x): return x.dialog_text))
+	await get_tree().create_timer(15).timeout
 	get_tree().quit()
