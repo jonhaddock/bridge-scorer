@@ -22,5 +22,8 @@ func _ready() -> void:
 	print("show: ", OS.shell_show_in_file_manager(Exporter.folder().path_join("probe é.html")))
 	o.send({"probe é.csv.txt": "hello"}, "probe é.csv.txt")
 	print("dialogs: ", app.get_children().filter(func(x): return x is AcceptDialog).map(func(x): return x.dialog_text))
-	await get_tree().create_timer(15).timeout
+	await get_tree().create_timer(12).timeout
+	var out := []
+	OS.execute("powershell.exe", ["-NoProfile", "-Command", "Get-Process | ? MainWindowTitle | % { $_.Name + ' | ' + $_.MainWindowTitle }"], out)
+	print("windows now: ", out)
 	get_tree().quit()
