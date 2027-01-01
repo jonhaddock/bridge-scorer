@@ -35,7 +35,7 @@ func _ready() -> void:
 		app.save())
 	pick.size_flags_horizontal = SIZE_SHRINK_BEGIN
 	add_child(Ui.field("When there is a new version", pick))
-	add_child(Ui.label("The app looks for a new version on GitHub each time it opens, unless you choose to check yourself. Nothing about your club is sent.", Ui.MUTED, 13, true))
+	add_child(Ui.label("The app looks for a new version on GitHub each time it opens, unless you choose to check yourself. Nothing about your club is sent to GitHub.", Ui.MUTED, 13, true))
 	var links := Ui.flow()
 	add_child(links)
 	if Updater.repository != "":

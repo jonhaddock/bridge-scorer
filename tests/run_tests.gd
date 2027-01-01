@@ -18,6 +18,7 @@ func ns(text: String, board: int):
 
 func _ready() -> void:
 	scoring()
+	merging()
 	movements()
 	matchpointing()
 	seating()
@@ -595,3 +596,18 @@ func updates() -> void:
 	eq(here_now.call(), "new.app", "new app in place")
 	eq(FileAccess.get_file_as_string(w.path_join("aside.app/name")), "old.app", "old app kept aside")
 	OS.execute("/bin/rm", ["-rf", w])
+
+## tools/test_sync.sh checks the rest of cloud sync, with the Firebase emulators.
+func merging() -> void:
+	var clashes := []
+	var base := {"a": 1, "b": 2, "c": {"x": 1}, "d": 4}
+	eq(Merge.values(base, {"a": 9, "b": 2, "c": {"x": 1, "y": 2}}, {"a": 1, "c": {"x": 5}, "d": 4}, clashes), {"a": 9, "c": {"x": 5, "y": 2}}, "both sides' changes")
+	eq(clashes, [], "no clash")
+	eq(Merge.values({"a": 1}, {"a": 2}, {}, clashes), {"a": 2}, "a change beats a deletion")
+	eq(Merge.values({"a": 1}, {"a": 2}, {"a": null}, clashes), {"a": null}, "theirs is kept")
+	eq(clashes, [[["a"], 2, null]], "and the clash noted")
+	eq(Sync.clean_emails("Anne@Example.com, bill@example.com\nx'];//\nanne@example.com"), ["anne@example.com", "bill@example.com"], "only real addresses reach the rules")
+	Store.shared = true
+	var ids := range(50).map(func(_i): return Store.new_id())
+	Store.shared = false
+	ok(ids[49] > ids[0] and ids[49] < 9007199254740991, "shared ids rise, and fit in JSON")

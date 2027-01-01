@@ -7,6 +7,8 @@ extends Node
 ## Only files whose contents changed are written. Each keeps its previous save as .bak.
 ## Deleted events are moved to the "deleted" folder.
 
+signal saved
+
 const VERSION := 2
 var root := "user://data"
 ## Where version 0.1 kept everything.
@@ -17,6 +19,13 @@ var load_message := ""
 var _files := {} # "event 12" -> file name, fixed when first saved
 var _saved := {} # "event 12" -> fingerprint of what is on disk
 var _problems := []
+var _older := false # the last file read had to come from its previous save
+var _movement_ids := []
+
+# For Sync.
+var gone := {} # "event 12" -> true, for records deleted in the app. A missing file isn't a deletion.
+var restored := {} # "event 12" -> true, for records opened from an older or rebuilt copy
+var shared := false # other devices add records too, so ids must never match theirs
 
 func _ready() -> void:
 	load_data()
@@ -31,12 +40,16 @@ func load_data() -> void:
 	_files = {}
 	_saved = {}
 	_problems = []
+	gone = {}
+	restored = {}
+	_movement_ids = []
 	var settings = _load_file(root.path_join("settings.json"), "clubs")
 	if settings == null and not _has_new_data() and (FileAccess.file_exists(old_path) or FileAccess.file_exists(old_path + ".bak")):
 		_load_old()
 	else:
 		_load_folders(settings if settings != null else {})
 	load_message = "\n".join(_problems)
+	_movement_ids = data.movements.map(func(m): return m.id)
 
 ## settings.json is written last, so without it an earlier move from version 0.1 didn't finish.
 func _has_new_data() -> bool:
@@ -62,6 +75,8 @@ func _load_folders(settings: Dictionary) -> void:
 		_fit_club(c)
 		data.clubs.append(c)
 		_files["club %d" % c.id] = f
+		if _older:
+			restored["club %d" % c.id] = true
 	for f in _record_names(root.path_join("events")):
 		var d = _load_file(root.path_join("events").path_join(f), "")
 		if d == null:
@@ -79,25 +94,20 @@ func _load_folders(settings: Dictionary) -> void:
 			_fit_club(c)
 			data.clubs.append(c)
 			recovered = true
+			restored["club %d" % c.id] = true
 			_problems.append("The file for %s is missing or damaged. The club was rebuilt from its events, so members who haven't played in one need adding again." % c.name)
-		# An event remembers its players, in case the club's file is lost or older.
-		for id in d.get("players", {}):
-			if member(c, int(id)) == null:
-				var p: Dictionary = d.players[id]
-				c.members.append({"id": int(id), "name": p.name, "number": p.number, "visitor": p.visitor, "active": true})
-				recovered = true
-		e.season = e.get("season", 0)
-		if e.season != 0 and season(c, e.season) == null:
-			if d.has("season_name"): # also remembered by the event
-				c.seasons.append({"id": e.season, "name": d.season_name, "best": 0, "least": 1})
-				recovered = true
-			else:
-				e.season = 0
+		if _adopt(c, d):
+			recovered = true
 		c.events.append(e)
 		_files["event %d" % e.id] = f
+		if _older:
+			restored["event %d" % e.id] = true
 	var mv = _load_file(root.path_join("movements.json"), "")
 	if mv != null and mv.get("movements") is Array:
 		data.movements = mv.movements
+		if _older:
+			for m in data.movements:
+				restored["movement %d" % m.id] = true
 	data.clubs.sort_custom(func(a, b): return a.id < b.id)
 	for c in data.clubs:
 		c.events.sort_custom(func(a, b): return a.id < b.id)
@@ -121,6 +131,25 @@ func _load_folders(settings: Dictionary) -> void:
 			_saved[r.key] = r.print
 	else:
 		save() # puts back good copies of anything recovered
+
+## An event remembers its players and season, in case the club's file is lost, older or not synced yet.
+## Returns true if the club was missing any of them.
+func _adopt(c: Dictionary, d: Dictionary) -> bool:
+	var e: Dictionary = d.event
+	var added := false
+	for id in d.get("players", {}):
+		if member(c, int(id)) == null:
+			var p: Dictionary = d.players[id]
+			c.members.append({"id": int(id), "name": p.name, "number": p.number, "visitor": p.visitor, "active": true})
+			added = true
+	e.season = e.get("season", 0)
+	if e.season != 0 and season(c, e.season) == null:
+		if d.has("season_name"):
+			c.seasons.append({"id": e.season, "name": d.season_name, "best": 0, "least": 1})
+			added = true
+		else:
+			e.season = 0
+	return added
 
 func _load_old() -> void:
 	for p in [old_path, old_path + ".bak"]:
@@ -159,6 +188,7 @@ func _names(dir: String) -> PackedStringArray:
 ## Reads a file, or its previous save if it is damaged or missing. Returns null if there is neither.
 func _load_file(path: String, quiet: String):
 	var d = _read(path)
+	_older = d == null
 	if d != null:
 		return d
 	var had := FileAccess.file_exists(path)
@@ -253,6 +283,13 @@ func save() -> bool:
 		if not live.has(key) and _set_aside("events" if key.begins_with("event") else "clubs", _files[key]):
 			_files.erase(key)
 			_saved.erase(key)
+			gone[key] = true
+	var ids: Array = data.movements.map(func(m): return m.id)
+	for id in _movement_ids:
+		if not id in ids:
+			gone["movement %d" % id] = true
+	_movement_ids = ids
+	saved.emit()
 	return good
 
 func _new_name(r: Dictionary) -> String:
@@ -306,9 +343,13 @@ func _club(id: int):
 			return c
 	return null
 
+## On its own, the app counts up. Once shared, ids come from the clock plus three random digits,
+## so two devices that are both offline don't give different records the same id.
 func new_id() -> int:
 	var id: int = data.next_id
-	data.next_id += 1
+	if shared:
+		id = maxi(id, int(Time.get_unix_time_from_system() * 1000) * 1000 + randi() % 1000)
+	data.next_id = id + 1
 	return id
 
 func club():
@@ -403,3 +444,169 @@ func real_pairs(e: Dictionary) -> int:
 		if Matchpoints.pair_present(e, i + 1):
 			n += 1
 	return n
+
+# ---------- Sharing with other devices (see sync.gd) ----------
+
+## Numbers as they will be after saving and loading, so copies can be compared.
+func canon(v):
+	return _ints(JSON.parse_string(JSON.stringify(v)))
+
+func _by_id(list: Array) -> Dictionary:
+	var out := {}
+	for x in list:
+		out[str(x.id)] = x
+	return out
+
+## Everything that is shared: key -> what is compared and merged. Not canon yet.
+## The season last looked at stays out, because each device has its own.
+func shared_records() -> Dictionary:
+	var out := {}
+	for c in data.clubs:
+		out["club %d" % c.id] = {"name": c.name, "members": _by_id(c.members), "seasons": _by_id(c.seasons)}
+	for m in data.movements:
+		out["movement %d" % m.id] = m
+	for c in data.clubs:
+		for e in c.events:
+			out["event %d" % e.id] = {"club_id": c.id, "event": e}
+	return out
+
+## What goes with an event besides its own record, so that it can be opened by itself.
+func shared_extra(key: String) -> Dictionary:
+	if not key.begins_with("event"):
+		return {}
+	for c in data.clubs:
+		for e in c.events:
+			if key == "event %d" % e.id:
+				var out := _event_body(c, e)
+				out.erase("event")
+				out.erase("club_id")
+				return out
+	return {}
+
+## Puts a shared record into the data. Changes records in place, because open screens hold on to them.
+func put_shared(key: String, core: Dictionary, extra: Dictionary) -> void:
+	var id := int(key.get_slice(" ", 1))
+	core = core.duplicate(true)
+	match key.get_slice(" ", 0):
+		"movement":
+			for m in data.movements:
+				if m.id == id:
+					m.clear()
+					m.merge(core)
+					return
+			data.movements.append(core)
+			_movement_ids.append(id)
+		"club":
+			var c = _club(id)
+			if c == null:
+				c = {"id": id, "name": "", "members": [], "events": [], "seasons": [], "season": 0}
+				data.clubs.append(c)
+			c.name = core.name
+			_put_list(c.members, core.members, func(x): return member_used(c, x))
+			_put_list(c.seasons, core.seasons, func(x): return c.events.any(func(e): return e.season == x))
+			if season(c, c.season) == null:
+				c.season = c.seasons[-1].id if not c.seasons.is_empty() else 0
+			if club() == null:
+				data.current_club = id
+		"event":
+			var c = _club(core.club_id)
+			if c == null:
+				c = {"id": core.club_id, "name": extra.get("club_name", "Club"), "members": [], "events": [], "seasons": [], "season": 0}
+				data.clubs.append(c)
+			var into = null
+			for e in c.events:
+				if e.id == id:
+					into = e
+			if into == null:
+				into = {}
+				c.events.append(into)
+			into.clear()
+			into.merge(core.event)
+			_adopt(c, extra.merged({"event": into}, true))
+
+## Anyone or any season that an event here still uses is kept, whatever the other device did.
+func _put_list(list: Array, want: Dictionary, used: Callable) -> void:
+	for x in list.duplicate():
+		if want.has(str(x.id)):
+			var now: Dictionary = want[str(x.id)]
+			x.clear()
+			x.merge(now)
+		elif not used.call(x.id):
+			list.remove_at(list.find_custom(func(y): return y.id == x.id))
+	for k in want:
+		if not list.any(func(x): return x.id == want[k].id):
+			list.append(want[k])
+	list.sort_custom(func(a, b): return a.id < b.id)
+
+func drop_shared(key: String) -> void:
+	var id := int(key.get_slice(" ", 1))
+	var lists: Array = [data.movements] if key.begins_with("movement") else data.clubs.map(func(c): return c.events)
+	for list in lists:
+		var i: int = list.find_custom(func(x): return x.id == id)
+		if i >= 0:
+			list.remove_at(i)
+
+## Before this device first joins data that is already shared: gives the same people, clubs and events
+## the ids they have there, and new ids to anything different that happens to have the same number.
+func match_ids(theirs: Dictionary) -> void:
+	shared = true
+	var taken := {}
+	var their_clubs := []
+	for key in theirs:
+		taken[int(key.get_slice(" ", 1))] = true
+		if key.begins_with("club"):
+			their_clubs.append({"id": int(key.get_slice(" ", 1)), "core": theirs[key]})
+			for k in theirs[key].members.keys() + theirs[key].seasons.keys():
+				taken[int(k)] = true
+	var files := {}
+	var used_clubs := {}
+	for c in data.clubs:
+		var old: int = c.id
+		var found = _twin(c, their_clubs.map(func(x): return {"id": x.id, "name": x.core.name}), used_clubs)
+		c.id = found.id if found != null else _free(old, taken)
+		if data.current_club == old and not files.has("current"):
+			files["current"] = c.id
+		_rekey(files, "club", old, c.id)
+		var core: Dictionary = theirs["club %d" % c.id] if found != null else {"members": {}, "seasons": {}}
+		var new_for := {0: 0}
+		for kind in ["members", "seasons"]:
+			var used := {}
+			for x in c[kind]:
+				var twin = _twin(x, core[kind].values(), used)
+				new_for[x.id] = twin.id if twin != null else _free(x.id, taken)
+			for x in c[kind]:
+				x.id = new_for[x.id]
+		c.season = new_for.get(c.season, 0)
+		for e in c.events:
+			var was: int = e.id
+			var t = theirs.get("event %d" % was)
+			if t == null or t.club_id != c.id or t.event.date != e.date or not (t.event.name == e.name or Merge.same(t.event.results, canon(e.results))):
+				e.id = _free(was, taken)
+			_rekey(files, "event", was, e.id)
+			e.season = new_for.get(e.season, 0)
+			e.pairs = e.pairs.map(func(p): return p.map(func(id): return new_for.get(id, id)))
+	for m in data.movements:
+		var t = theirs.get("movement %d" % m.id)
+		if t == null or t.name != m.name:
+			m.id = _free(m.id, taken)
+	data.current_club = files.get("current", data.current_club)
+	files.erase("current")
+	_files = files
+	_saved = {} # write every file again
+	_movement_ids = data.movements.map(func(m): return m.id)
+
+func _rekey(files: Dictionary, kind: String, old: int, id: int) -> void:
+	if _files.has("%s %d" % [kind, old]):
+		files["%s %d" % [kind, id]] = _files["%s %d" % [kind, old]]
+
+func _free(id: int, taken: Dictionary) -> int:
+	return new_id() if taken.has(id) else id
+
+## The one with the same name, preferring the same id, and never matching two to one.
+func _twin(x: Dictionary, others: Array, used: Dictionary):
+	var hits := others.filter(func(o): return not used.has(o.id) and o.name.strip_edges().nocasecmp_to(x.name.strip_edges()) == 0)
+	hits.sort_custom(func(a, _b): return a.id == x.id)
+	if hits.is_empty():
+		return null
+	used[hits[0].id] = true
+	return hits[0]

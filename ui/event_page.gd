@@ -26,6 +26,7 @@ func _ready() -> void:
 	for e in club.events:
 		if e.id == app.event_id:
 			event = e
+	_note_shape()
 	size_flags_vertical = SIZE_EXPAND_FILL
 	var head := Ui.row()
 	add_child(head)
@@ -75,6 +76,40 @@ func _changed() -> void:
 		if is_instance_valid(pairs_scroll) and is_instance_valid(members_scroll):
 			members_scroll.scroll_vertical = keep[0]
 			pairs_scroll.scroll_vertical = keep[1]
+
+var _shape := ""
+
+func _note_shape() -> void:
+	_shape = _shape_now()
+
+## What the rows on the Scores tab depend on. As text, because the order of keys in a dictionary can change.
+func _shape_now() -> String:
+	return JSON.stringify(Store.canon([event.movement, event.pairs, event.name, event.date]))
+
+## Shows what another device has just changed, without disturbing a score being typed.
+func cloud_changed() -> void:
+	if app.event_tab != "scores":
+		app.refresh()
+		return
+	for it in entry_rows:
+		var now: String = event.results.get(it.row.key, "")
+		if now != it.kept:
+			if it.edit.text.strip_edges().to_upper() == it.kept:
+				it.edit.text = now
+				it.reads.text = ""
+				it.score.text = ""
+			it.kept = now
+	if _shape == _shape_now():
+		_show_marks()
+		return
+	for it in entry_rows:
+		_keep(it)
+		it.gone = true # its box may still send one last change as it is taken away
+	_note_shape()
+	if event.movement == null:
+		app.go("event", event.id, "movement")
+	else:
+		_draw_tab()
 
 func _locked() -> bool:
 	return not event.results.is_empty()
@@ -533,7 +568,7 @@ func _scores() -> void:
 		line.add_child(Ui.players(r.ew, Store.pair_name(club, event, r.ew)))
 		var e := Ui.edit(r.text, "", 130)
 		line.add_child(e)
-		var it := {"row": r, "edit": e, "reads": Ui.cell("", 180), "score": Ui.cell("", 66, Ui.INK, true),
+		var it := {"row": r, "edit": e, "kept": r.text, "gone": false, "reads": Ui.cell("", 180), "score": Ui.cell("", 66, Ui.INK, true),
 			"ns": Ui.cell("", 52, Ui.GREEN, true), "ew": Ui.cell("", 52, Ui.GREEN, true)}
 		it.reads.clip_text = false
 		it.reads.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -573,6 +608,8 @@ func _show_reading(it: Dictionary) -> void:
 
 ## Stores what is typed if it makes sense. Returns false if it needs correcting.
 func _keep(it: Dictionary) -> bool:
+	if it.gone:
+		return true
 	var t: String = it.edit.text.strip_edges().to_upper()
 	if Score.parse(t, it.row.board).kind == "error":
 		it.reads.text = "Not saved. " + Score.parse(t, it.row.board).msg
@@ -584,6 +621,7 @@ func _keep(it: Dictionary) -> bool:
 		event.results.erase(it.row.key)
 	else:
 		event.results[it.row.key] = t
+	it.kept = t
 	app.save()
 	_show_marks()
 	return true

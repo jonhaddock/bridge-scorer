@@ -146,6 +146,7 @@ static func flat(text: String, action: Callable, tip := "") -> Button:
 static func edit(text := "", hint := "", width := 0) -> LineEdit:
 	var e := LineEdit.new()
 	e.text = text
+	e.set_meta("was", text) # to tell whether anything has been typed
 	e.placeholder_text = hint
 	e.select_all_on_focus = true
 	e.keep_editing_on_text_submit = true

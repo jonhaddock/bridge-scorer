@@ -8,6 +8,9 @@ var page := "events"
 var event_id := 0
 var event_tab := "players"
 var saving_failed := false
+var cloud_line: Label
+var behind := false # another device changed something that isn't on screen yet
+var closing := false
 var viewed := {} # club id -> season shown: ALL, 0 for events without one, or its id
 
 const ALL := -1
@@ -43,6 +46,16 @@ func _ready() -> void:
 		if not get_children().any(func(c): return c is Window and c.visible):
 			offer_update())
 	Updater.start()
+	Sync.status_changed.connect(_show_cloud)
+	Sync.data_changed.connect(_cloud_changed)
+	Sync.clashed.connect(tell)
+	get_tree().auto_accept_quit = false
+	var t := Timer.new()
+	t.timeout.connect(func():
+		if behind:
+			_catch_up())
+	add_child(t)
+	t.start(1.0)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
@@ -50,10 +63,69 @@ func _notification(what: int) -> void:
 		if Store.data.updates == "auto" and Updater.state == Updater.READY and Store.save() and not Updater.install():
 			Store.data.updates = "ask" # or it would download again at every start, and fail without saying so
 			Store.save()
+		_close()
 	if what == NOTIFICATION_WM_ABOUT and is_inside_tree():
 		go("about")
 	if what == NOTIFICATION_WM_DPI_CHANGE and is_inside_tree():
 		get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
+
+## Sends the last changes before closing, but doesn't wait long for a slow connection.
+func _close() -> void:
+	if closing:
+		return
+	closing = true
+	if Sync.status != Sync.OFFLINE and Sync.waiting():
+		Sync.run()
+		var until := Time.get_ticks_msec() + 4000
+		while Time.get_ticks_msec() < until and Sync.waiting() and not Sync.status in [Sync.OFFLINE, Sync.PROBLEM, Sync.SIGNED_OUT]:
+			await get_tree().create_timer(0.1).timeout
+	get_tree().quit()
+
+func _cloud_changed(keys: Array) -> void:
+	behind = true
+	if "all" in keys and page == "event": # joining the cloud can renumber events
+		go("events")
+	_catch_up()
+
+func _catch_up() -> void:
+	if page == "event":
+		var club = Store.club()
+		if club == null or not club.events.any(func(e): return e.id == event_id):
+			behind = false
+			go("events")
+			tell("This event was deleted on another device.")
+			return
+		if event_tab == "scores":
+			behind = false
+			content.get_child(0).cloud_changed()
+			return
+	if page == "settings":
+		behind = false
+		_fill_side()
+	elif not _in_use():
+		behind = false
+		if page == "event":
+			content.get_child(0).cloud_changed()
+		else:
+			refresh()
+
+## Redrawing now would lose something half typed, half dragged or open.
+func _in_use() -> bool:
+	if get_viewport().gui_is_dragging() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or DisplayServer.get_window_list().size() > 1:
+		return true
+	if not get_window().get_embedded_subwindows().is_empty():
+		return true
+	if page == "movements" and content.get_child(0).draft != null:
+		return true
+	return content.find_children("*", "LineEdit", true, false).any(func(e): return e.has_meta("was") and e.text != e.get_meta("was"))
+
+func _show_cloud() -> void:
+	if cloud_line == null or not is_instance_valid(cloud_line):
+		return
+	cloud_line.text = {Sync.OFF: "", Sync.SIGNED_OUT: "Cloud sync: signed out", Sync.WORKING: "Syncing…", Sync.DONE: "Synced",
+		Sync.OFFLINE: "Offline, will sync later", Sync.PROBLEM: "Sync problem: see Settings"}[Sync.status]
+	cloud_line.visible = cloud_line.text != ""
+	cloud_line.add_theme_color_override("font_color", Ui.RED if Sync.status == Sync.PROBLEM else Ui.MUTED)
 
 ## Retina screens report sizes in real pixels, so enlarge everything to match.
 func _scale_window() -> void:
@@ -106,9 +178,8 @@ func save() -> void:
 		saving_failed = true
 		tell("Your last change couldn't be saved to disk. Check that the Mac has free space, then make the change again.")
 
-func refresh() -> void:
+func _fill_side() -> void:
 	Ui.clear(side)
-	Ui.clear(content)
 	var club = Store.club()
 	side.add_child(Ui.label("Club", Ui.MUTED, 13))
 	if not Store.data.clubs.is_empty():
@@ -155,6 +226,11 @@ func refresh() -> void:
 	var folder := Ui.flat("Show data folder", func(): open_path(ProjectSettings.globalize_path(Store.root)), "Copy this folder to back up all clubs and events")
 	folder.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	side.add_child(folder)
+	var settings := Ui.flat("Settings", go.bind("settings"))
+	settings.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if page == "settings":
+		settings.add_theme_stylebox_override("normal", Ui.box(Color.WHITE, Ui.LINE))
+	side.add_child(settings)
 	var about := Ui.flat("About and updates", go.bind("about"))
 	about.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if page == "about":
@@ -163,10 +239,19 @@ func refresh() -> void:
 	update_slot = Ui.col()
 	side.add_child(update_slot)
 	_fill_update_slot()
+	cloud_line = Ui.label("", Ui.MUTED, 13, true)
+	side.add_child(cloud_line)
+	_show_cloud()
+
+func refresh() -> void:
+	behind = false
+	_fill_side()
+	Ui.clear(content)
+	var club = Store.club()
 	if page == "about":
 		_open(preload("res://ui/about_page.gd").new())
 		return
-	if club == null:
+	if club == null and page != "settings":
 		var v := Ui.col()
 		content.add_child(v)
 		v.add_child(Ui.label("Start with your club", Ui.INK, 26))
@@ -188,6 +273,7 @@ func refresh() -> void:
 	match page:
 		"members": screen = preload("res://ui/members_page.gd").new()
 		"movements": screen = preload("res://ui/movements_page.gd").new()
+		"settings": screen = preload("res://ui/settings_page.gd").new()
 		"season": screen = preload("res://ui/season_page.gd").new()
 		"event": screen = preload("res://ui/event_page.gd").new()
 		_: screen = preload("res://ui/events_page.gd").new()

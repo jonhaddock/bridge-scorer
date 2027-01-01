@@ -111,6 +111,31 @@ Results go to Documents > Bridge Scorer. After you press a print button, the app
 
 Quit the old app and replace it with this one. The first time it opens, it splits your existing data into the new files. The old file is kept, with "(first version)" in its name, in the folder above the data folder. Don't go back to 0.1 afterwards, because it can't read the new files.
 
+## Cloud sync with Firebase
+
+Optional. **Settings**, at the bottom of the sidebar, connects the app to a Firebase project that you own. Every computer connected to it then has the same clubs, events and movements. Each one keeps a full copy, so scoring carries on without Wi-Fi.
+
+### Set up, once
+
+1. Open the [Firebase console](https://console.firebase.google.com/) and create a project. Google Analytics isn't needed, and the free Spark plan is enough.
+2. Under Security > Authentication, press **Get started** and turn on Email/Password. Under Users, add each scorer.
+3. Under Databases & Storage > Firestore, press **Create database**. Choose Standard edition if asked, keep the name `(default)`, pick `europe-west2 (London)` and start in production mode. The location can't be changed later.
+4. In the app's Settings, list the scorers' emails and press **Copy access rules**. Paste them over everything on Firestore's Rules tab and publish.
+5. In Project settings > General, under Your apps, add a web app. Copy the `firebaseConfig` it shows.
+6. Paste that into Settings on each computer, press **Connect**, and sign in.
+
+Start with the computer that has your data. To add a scorer later, add their user first, then publish new rules. To remove one, publish rules without them and delete their user. Anything already on their computer stays there.
+
+### How it behaves
+
+- Changes are sent a second or two after you make them. Others see them within about 15 seconds, or a minute if the app is behind another window.
+- Two people can score the same event. If both enter a different result for the same board and table, the first to reach the cloud is kept. The app says so, and puts the other version in the `replaced` folder inside the data folder.
+- Deleting an event deletes it everywhere, unless someone changed it meanwhile. Each computer that had it keeps its file in `deleted`.
+- A lost or damaged data file is put back from the cloud, and is never treated as a deletion.
+- When a computer with its own data joins, both sets are combined. Clubs and members with the same name are matched. A copy of its data from before is kept beside the data folder.
+- Access rules let listed scorers read and change data, and nobody else. Firebase holds your members' names and results, so only list people who should see them.
+- Your sign-in is kept in `firebase.json`, beside the data folder. Your password isn't stored. Don't share that file.
+
 ## Change the app
 
 1. Download Godot 4.6.3 (standard version) from https://godotengine.org/download/archive/4.6.3-stable/. Newer versions build apps that need macOS 13 on Apple silicon Macs.
@@ -118,7 +143,7 @@ Quit the old app and replace it with this one. The first time it opens, it split
 3. Press the play button. To build a new app, use Project > Export > macOS.
 
 Scoring is in `scripts/`, screens are in `ui/`. Run the checks with
-`godot --headless --path . res://tests/run_tests.tscn`.
+`godot --headless --path . res://tests/run_tests.tscn`. `tools/test_sync.sh` checks cloud sync against Firebase's emulators on your own computer.
 
 ## Publish a new version
 
@@ -128,4 +153,4 @@ Scoring is in `scripts/`, screens are in `ui/`. Run the checks with
 
 The app looks for updates in the repository named under `[updates]` in `project.godot`. Releases have to be public.
 
-Never add real members' names or results to this repository.
+Never add real members' names or results, or a real Firebase configuration, to this repository.

@@ -53,7 +53,7 @@ func _ready() -> void:
 			var pick := _season_pick(club, [[0, "No season"]], e.season)
 			pick.tooltip_text = "The season this event belongs to"
 			pick.item_selected.connect(func(i):
-				e.season = pick.get_item_id(i)
+				e.season = pick.get_item_metadata(i)
 				app.save()
 				app.refresh())
 			h.add_child(pick)

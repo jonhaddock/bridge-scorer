@@ -62,9 +62,14 @@ func _fill() -> void:
 		var keep := func():
 			if e.text.strip_edges() == "":
 				e.text = m.name
-			if e.text.strip_edges() != m.name or num.text.strip_edges() != m.number:
-				m.name = e.text.strip_edges()
-				m.number = num.text.strip_edges()
+			# Only what was typed here, in case another device has changed the rest.
+			if e.text != e.get_meta("was") or num.text != num.get_meta("was"):
+				if e.text != e.get_meta("was"):
+					m.name = e.text.strip_edges()
+				if num.text != num.get_meta("was"):
+					m.number = num.text.strip_edges()
+				e.set_meta("was", e.text)
+				num.set_meta("was", num.text)
 				app.save()
 		for box in [e, num]:
 			box.focus_exited.connect(keep)

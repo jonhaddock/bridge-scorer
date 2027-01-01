@@ -24,11 +24,12 @@ func _ready() -> void:
 	add_child(bar)
 	var pick := OptionButton.new()
 	for s in Store.seasons(club):
-		pick.add_item(s.name, s.id)
+		pick.add_item(s.name)
+		pick.set_item_metadata(pick.item_count - 1, s.id) # too big for an item id once shared
 		if s.id == season.id:
 			pick.select(pick.item_count - 1)
 	pick.item_selected.connect(func(i):
-		app.view_season(pick.get_item_id(i))
+		app.view_season(pick.get_item_metadata(i))
 		app.refresh())
 	bar.add_child(pick)
 	bar.add_child(Ui.button("Print rankings", func(): saved.send(Exporter.season_folder(club, season),

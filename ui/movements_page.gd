@@ -244,7 +244,8 @@ func _check() -> void:
 func _save() -> void:
 	if draft.name.strip_edges() == "":
 		draft.name = "Custom %d-table" % draft.tables
-	if editing != null:
+	# It may have been deleted on another device meanwhile.
+	if editing != null and Store.data.movements.any(func(m): return m.id == draft.id):
 		editing.merge(draft, true)
 	else:
 		draft.id = Store.new_id()
