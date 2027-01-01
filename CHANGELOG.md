@@ -1,12 +1,7 @@
 # What's new
 
-## 0.6
+## 0.7
 
-- Settings is new, at the bottom of the sidebar. There you can keep the same clubs, events and movements on several computers, through your own Firebase project.
-- Several people can score the same event at once. Scoring carries on without Wi-Fi, and changes are sent when it is back.
-- Without Firebase, everything stays on your computer as before.
-
-## 0.5
-
-- Bridge Scorer now tells you when there is a new version, and can update itself.
-- About and updates, at the bottom of the sidebar, shows your version and update choices.
+- Help, at the bottom of the sidebar, opens the part of the guide on GitHub about the screen you are on.
+- The guide has step-by-step help for setting up Firebase, with the access rules, links to each page and what to do when something goes wrong.
+- When Firebase refuses someone, the app says which address, and links to your rules and the help.

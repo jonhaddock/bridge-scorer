@@ -11,7 +11,7 @@ signal saved
 
 const VERSION := 2
 var root := "user://data"
-## Where version 0.1 kept everything.
+## Everything used to be in this one file.
 var old_path := "user://bridge-scorer.json"
 var data := {}
 var load_message := ""
@@ -51,7 +51,7 @@ func load_data() -> void:
 	load_message = "\n".join(_problems)
 	_movement_ids = data.movements.map(func(m): return m.id)
 
-## settings.json is written last, so without it an earlier move from version 0.1 didn't finish.
+## settings.json is written last, so without it an earlier move out of the single file didn't finish.
 func _has_new_data() -> bool:
 	for f in _names(root):
 		if f.begins_with("settings.json"):
@@ -162,14 +162,14 @@ func _load_old() -> void:
 				for e in c.events:
 					e.season = 0
 			if not save():
-				_problems.append("Your data from the first version is open, but couldn't be saved in the new files. Check that the Mac has free space.")
+				_problems.append("Your older data file is open, but couldn't be saved as separate files. Check that the Mac has free space.")
 				return
 			# Kept, but renamed so that it can never replace newer data.
 			for old in [old_path, old_path + ".bak"]:
 				if FileAccess.file_exists(old):
-					DirAccess.rename_absolute(old, old.replace(".json", " (first version).json"))
+					DirAccess.rename_absolute(old, old.replace(".json", " (old).json"))
 			return
-	_problems.append("The data from the first version couldn't be read. It has been left where it was.")
+	_problems.append("An older data file couldn't be read. It has been left where it was.")
 
 ## Names in a folder whose records should be loaded, including any with only a previous save left.
 func _record_names(dir: String) -> Array:
@@ -366,7 +366,7 @@ func add_member(c: Dictionary, title: String, number := "", visitor := false) ->
 	c.members.append(m)
 	return m
 
-## Clubs from before version 0.4 have no seasons.
+## Older club files have no seasons.
 func _fit_club(c: Dictionary) -> void:
 	c.seasons = c.get("seasons", [])
 	c.season = c.get("season", 0) # the one last used, which new events go into

@@ -2,6 +2,10 @@
 
 Scores duplicate bridge matchpoint pairs events on a Mac. Built for macOS 11 (Big Sur) and later, on Intel and Apple silicon.
 
+**Help with:** [opening the app](#open-the-app) · [updates](#updates) · [scoring an event](#score-an-event) · [seasons](#seasons) · [movements](#movements) · [importing a movement](#import-a-movement-from-a-csv-file) · [your data](#your-data) · [Firebase setup](#cloud-sync-with-firebase) · [Firebase access rules](#access-rules) · [Firebase problems](#if-something-goes-wrong)
+
+**Help**, at the bottom of the app's sidebar, opens the part of this page about the screen you are on.
+
 ## Open the app
 
 1. Download `Bridge-Scorer-Mac.zip` from the latest release on GitHub. Double-click it, then drag **Bridge Scorer** into Applications.
@@ -19,7 +23,7 @@ Each time the app opens, it looks on GitHub for a new version. **About and updat
 - **Install it when I quit** downloads it quietly and puts it in place when you close the app.
 - **Do nothing until I check** never looks by itself.
 
-Your clubs, events and settings are kept. Nothing about them is sent: the app only asks GitHub for the latest version. macOS may ask again whether the app may use your Documents folder. Version 0.4 and earlier can't update themselves, so replace those by hand once.
+Your clubs, events and settings are kept. Nothing about them is sent: the app only asks GitHub for the latest version. macOS may ask again whether the app may use your Documents folder.
 
 ## Score an event
 
@@ -107,24 +111,93 @@ Entering a score only writes that event's file. Beside each file is a `.bak`, wh
 These files are all on one disk, so copy the whole folder somewhere else now and then.
 Results go to Documents > Bridge Scorer. After you press a print button, the app shows where the file is, with a **Show in Finder** button. The folder is named after the event's date and name, so if you change either, what you print next goes into a new folder.
 
-### Coming from version 0.1
-
-Quit the old app and replace it with this one. The first time it opens, it splits your existing data into the new files. The old file is kept, with "(first version)" in its name, in the folder above the data folder. Don't go back to 0.1 afterwards, because it can't read the new files.
-
 ## Cloud sync with Firebase
 
 Optional. **Settings**, at the bottom of the sidebar, connects the app to a Firebase project that you own. Every computer connected to it then has the same clubs, events and movements. Each one keeps a full copy, so scoring carries on without Wi-Fi.
 
-### Set up, once
+### What you need
 
-1. Open the [Firebase console](https://console.firebase.google.com/) and create a project. Google Analytics isn't needed, and the free Spark plan is enough.
-2. Under Security > Authentication, press **Get started** and turn on Email/Password. Under Users, add each scorer.
-3. Under Databases & Storage > Firestore, press **Create database**. Choose Standard edition if asked, keep the name `(default)`, pick `europe-west2 (London)` and start in production mode. The location can't be changed later.
-4. In the app's Settings, list the scorers' emails and press **Copy access rules**. Paste them over everything on Firestore's Rules tab and publish.
-5. In Project settings > General, under Your apps, add a web app. Copy the `firebaseConfig` it shows.
-6. Paste that into Settings on each computer, press **Connect**, and sign in.
+- A Google account, for the [Firebase console](https://console.firebase.google.com/). The free Spark plan is enough for a club ([prices](https://firebase.google.com/pricing)).
+- The email address of each person who will score, including yourself.
 
-Start with the computer that has your data. To add a scorer later, add their user first, then publish new rules. To remove one, publish rules without them and delete their user. Anything already on their computer stays there.
+The links below ask which project you mean, then open the right page. If Firebase has moved something, the names in bold are what to look for.
+
+### Step 1: create the project
+
+In the [Firebase console](https://console.firebase.google.com/), create a project. Any name will do. Google Analytics isn't needed.
+
+### Step 2: add the scorers
+
+1. Open [**Security > Authentication**](https://console.firebase.google.com/project/_/authentication/providers) and press **Get started** if it is there.
+2. On the **Sign-in method** tab, turn on **Email/Password** and save. Leave the email link option off.
+3. On the [**Users**](https://console.firebase.google.com/project/_/authentication/users) tab, press **Add user** for each scorer. Give each an email and a password. These are only for Bridge Scorer, not the passwords of their email accounts.
+
+Firebase's own help: [password sign-in](https://firebase.google.com/docs/auth/web/password-auth).
+
+### Step 3: create the database
+
+Open [**Databases & Storage > Firestore**](https://console.firebase.google.com/project/_/firestore) and press **Create database**. Firebase also has a Realtime Database, which is a different thing and isn't used here.
+
+- Edition, if asked: **Standard**
+- Name, if asked: leave it as `(default)`
+- Location: **europe-west2 (London)**, or another near you ([list](https://docs.cloud.google.com/firestore/docs/locations)). It can't be changed later.
+- Mode: **production**
+
+Production mode refuses everybody until you do the next step.
+
+### Access rules
+
+Step 4. The rules tell Firebase who may see and change your data. Having an account isn't enough: each scorer's address also has to be in the rules.
+
+1. In Bridge Scorer, open **Settings**. In the access rules box, type the scorers' emails, one on each line.
+2. Press **Copy access rules**.
+3. Open [**Firestore > Rules**](https://console.firebase.google.com/project/_/firestore/rules).
+4. Delete everything there, paste, and press **Publish**. Until you publish, nothing changes.
+
+You can also copy the rules from here and put in the addresses yourself. Use lower case, with quotes round each address and commas between them:
+
+```
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /bridge-scorer/{record} {
+      allow read, create, update: if request.auth != null
+        && request.auth.token.email in ['anne@example.com', 'bill@example.com'];
+    }
+  }
+}
+```
+
+- Each address must be exactly the one under Authentication > Users. `gmail.com` and `googlemail.com` count as different.
+- New rules usually work within a minute, but can take several.
+- To add a scorer later, add their user first, then publish new rules with everyone's address.
+- To remove one, publish rules without them, then delete their user. What is already on their computer stays there.
+- Never use Firebase's test mode or rules that say `if true`. They would let anyone read your members' names.
+
+Firebase's own help: [Firestore rules](https://firebase.google.com/docs/firestore/security/get-started), [publishing rules](https://firebase.google.com/docs/rules/manage-deploy).
+
+### Step 5: connect each computer
+
+1. In the Firebase console, open [**Project settings > General**](https://console.firebase.google.com/project/_/settings/general). Under **Your apps**, add a web app (`</>`). Any name will do, and hosting isn't needed.
+2. Copy the `firebaseConfig` it shows, from `const` to the last bracket. You can find it there again later ([Firebase's help](https://support.google.com/firebase/answer/7015592)).
+3. In Bridge Scorer, paste it into **Settings** and press **Connect**.
+4. Sign in with an email and password from step 2.
+
+Start with the computer that has your data, and copy its data folder somewhere safe first. On the others, do only parts 3 and 4, with the same `firebaseConfig`.
+
+### If something goes wrong
+
+| The app says | What to do |
+|---|---|
+| The access rules don't let your address in | Your password was right, but the address isn't in the published rules. Do [Access rules](#access-rules) again, and check the address letter by letter. On the Rules tab, `if false` means the new rules weren't published. Make sure it is Firestore's Rules tab, not Realtime Database's or Storage's. Wait a few minutes, then press **Sync now**. |
+| That email and password don't match | Check the address under Authentication > Users. **Email me a link to set my password** sends a new one. |
+| Signing in with a password isn't turned on | Do step 2, part 2. |
+| The Firestore database hasn't been created yet | Do step 3. If you did, its name must be `(default)`. |
+| Firebase doesn't recognise the key | Press **Turn off cloud sync**, then do step 5 again with a fresh copy. |
+| Firebase can't be reached | Check the internet connection. Carry on scoring: changes are sent when it is back. |
+| Today's free Firebase allowance is used up | Carry on scoring. Syncing starts again the next day. |
+
+Whatever it says, your scores are still saved on your computer.
 
 ### How it behaves
 
@@ -148,7 +221,7 @@ Scoring is in `scripts/`, screens are in `ui/`. Run the checks with
 ## Publish a new version
 
 1. Change `config/version` in `project.godot`, and both version lines in `export_presets.cfg`.
-2. Write what's new at the top of `CHANGELOG.md`, under a heading with the version. The app shows this to people before they update.
+2. Write what's new in `CHANGELOG.md`, under a heading with the version, in place of what was there. The app shows this to people before they update.
 3. Push to `main`. GitHub runs the checks, builds the Mac app, tries an update on a Mac, and publishes the release if that version isn't out yet.
 
 The app looks for updates in the repository named under `[updates]` in `project.godot`. Releases have to be public.

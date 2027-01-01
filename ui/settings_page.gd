@@ -5,6 +5,7 @@ var app
 var out: VBoxContainer
 var state: Label
 var people: TextEdit
+var trouble: HBoxContainer
 
 func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
@@ -25,6 +26,10 @@ func _draw() -> void:
 	v.add_child(Ui.label("Firebase project: %s" % Sync.config.project, Ui.MUTED))
 	state = Ui.label("", Ui.INK, 0, true)
 	v.add_child(state)
+	trouble = Ui.row()
+	v.add_child(trouble)
+	trouble.add_child(Ui.button("Help with this", Updater.help.bind("trouble")))
+	trouble.add_child(Ui.button("Open my rules in Firebase", _open_rules))
 	if Sync.signed_in():
 		var h := Ui.row()
 		v.add_child(h)
@@ -93,6 +98,10 @@ func _show_status() -> void:
 		return
 	state.text = describe()
 	state.add_theme_color_override("font_color", Ui.RED if Sync.status == Sync.PROBLEM else Ui.INK)
+	trouble.visible = Sync.status == Sync.PROBLEM
+
+func _open_rules() -> void:
+	OS.shell_open("https://console.firebase.google.com/project/%s/firestore/rules" % (Sync.config.project if Sync.configured() else "_"))
 
 static func describe() -> String:
 	var when := ""
@@ -133,9 +142,10 @@ func _steps() -> void:
 		"4.  List the scorers' emails below, press Copy access rules, paste them over everything on Firestore's Rules tab, and press Publish. Only those people can then see the data.",
 		"5.  In Project settings > General, under Your apps, add a web app (</>). Any name will do, and hosting isn't needed. Copy the firebaseConfig it shows and paste it above."]:
 		v.add_child(Ui.label(s, Ui.INK, 0, true))
-	var b := Ui.button("Open the Firebase console", func(): OS.shell_open("https://console.firebase.google.com/"))
-	b.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	v.add_child(b)
+	var h := Ui.row()
+	v.add_child(h)
+	h.add_child(Ui.button("Open the Firebase console", func(): OS.shell_open("https://console.firebase.google.com/")))
+	h.add_child(Ui.button("Full instructions", Updater.help.bind("settings")))
 	_rules_box("Access rules (step 4)")
 
 func _rules_box(title: String) -> void:
@@ -159,4 +169,6 @@ func _rules_box(title: String) -> void:
 		people.text = "\n".join(list)
 		DisplayServer.clipboard_set(Sync.rules(list))
 		note.text = "Copied, for %d scorer%s. Now paste and publish them in Firebase." % [list.size(), "" if list.size() == 1 else "s"]))
+	h.add_child(Ui.button("Open the Rules tab", _open_rules))
+	h.add_child(Ui.flat("Help with rules", Updater.help.bind("rules")))
 	h.add_child(Ui.wide(note))

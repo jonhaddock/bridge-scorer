@@ -19,6 +19,7 @@ func ns(text: String, board: int):
 func _ready() -> void:
 	scoring()
 	merging()
+	helping()
 	movements()
 	matchpointing()
 	seating()
@@ -300,7 +301,7 @@ func storage() -> void:
 
 	from_first_version()
 
-## Data saved by version 0.1 lived in one file.
+## Data used to be in one file.
 func from_first_version() -> void:
 	wipe(Store.root)
 	var old := {"version": 1, "next_id": 9, "current_club": 1, "movements": [Movement.howell(2).merged({"id": 8})],
@@ -311,7 +312,7 @@ func from_first_version() -> void:
 	Store.load_data()
 	eq(Store.load_message, "", "moves quietly")
 	eq(Array(DirAccess.get_files_at(Store.root.path_join("events"))).filter(func(f): return f.ends_with(".json")).size(), 2, "one file per old event")
-	var kept := Store.old_path.replace(".json", " (first version).json")
+	var kept := Store.old_path.replace(".json", " (old).json")
 	ok(FileAccess.file_exists(kept) and not FileAccess.file_exists(Store.old_path), "old file kept, renamed")
 	for f in ["settings.json", "settings.json.bak"]:
 		DirAccess.remove_absolute(Store.root.path_join(f))
@@ -337,7 +338,7 @@ func from_first_version() -> void:
 	wipe(Store.root)
 	put(Store.old_path, "{broken")
 	Store.load_data()
-	ok("first version" in Store.load_message, "unreadable old file reported")
+	ok("older data file" in Store.load_message, "unreadable old file reported")
 	ok(FileAccess.file_exists(Store.old_path), "and left alone")
 	DirAccess.remove_absolute(Store.old_path)
 
@@ -611,3 +612,16 @@ func merging() -> void:
 	var ids := range(50).map(func(_i): return Store.new_id())
 	Store.shared = false
 	ok(ids[49] > ids[0] and ids[49] < 9007199254740991, "shared ids rise, and fit in JSON")
+
+## Each help link has to lead to a heading in the README.
+func helping() -> void:
+	var anchors := []
+	var strip := RegEx.create_from_string("[^a-z0-9 -]")
+	for line in FileAccess.get_file_as_string("res://README.md").split("\n"):
+		if line.begins_with("##"):
+			anchors.append(strip.sub(line.lstrip("# ").to_lower(), "", true).replace(" ", "-"))
+	for page in Updater.HELP:
+		ok(Updater.HELP[page] in anchors, "help for %s: %s" % [page, Updater.HELP[page]])
+	for m in RegEx.create_from_string("\\]\\(#([^)]+)\\)").search_all(FileAccess.get_file_as_string("res://README.md")):
+		ok(m.get_string(1) in anchors, "README link to " + m.get_string(1))
+	ok(Sync.rules(["anne@example.com", "bill@example.com"]).strip_edges() in FileAccess.get_file_as_string("res://README.md"), "the README shows the rules the app makes")

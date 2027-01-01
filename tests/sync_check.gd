@@ -322,7 +322,7 @@ func strangers() -> void:
 	eq(await Sync.sign_in(people.eve, "secret-123"), "", "a stranger with an account")
 	await settle()
 	eq(Sync.status, Sync.PROBLEM, "is refused by the rules")
-	ok("refused eve@example.com" in Sync.message, "and told: " + Sync.message)
+	ok("let eve@example.com in" in Sync.message, "and told: " + Sync.message)
 	eq(Store.data.clubs.size(), 0, "and sees nothing")
 	var r := await post(Sync._documents() + ":runQuery", {"structuredQuery": {"from": [{"collectionId": "bridge-scorer"}]}})
 	eq(r.code, 403, "nobody signed out can read")

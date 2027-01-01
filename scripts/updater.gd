@@ -14,6 +14,11 @@ enum {IDLE, CHECKING, CURRENT, AVAILABLE, DOWNLOADING, UNPACKING, READY, FAILED}
 const ASSET := "Bridge-Scorer-Mac.zip"
 const BUNDLE_ID := "org.bridgescorer.app"
 
+## Which heading of the README helps with each screen, as GitHub writes it in a link.
+const HELP := {"events": "score-an-event", "event": "score-an-event", "members": "score-an-event", "season": "seasons",
+	"movements": "movements", "import": "import-a-movement-from-a-csv-file", "data": "your-data", "about": "updates",
+	"settings": "cloud-sync-with-firebase", "rules": "access-rules", "trouble": "if-something-goes-wrong"}
+
 var state := IDLE
 var problem := ""
 var latest := {} # version, notes, page, url, size, sha256
@@ -27,6 +32,9 @@ var _http: HTTPRequest
 
 func version() -> String:
 	return ProjectSettings.get_setting("application/config/version")
+
+func help(about: String) -> void:
+	OS.shell_open("%s/%s/blob/main/README.md#%s" % [site, repository, HELP[about]])
 
 ## Called once the window is up.
 func start() -> void:

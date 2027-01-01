@@ -40,6 +40,7 @@ func _ready() -> void:
 	add_child(links)
 	if Updater.repository != "":
 		links.add_child(Ui.button("Open GitHub page", func(): OS.shell_open(Updater.site + "/" + Updater.repository)))
+		links.add_child(Ui.button("Help", Updater.help.bind("events")))
 	links.add_child(Ui.button("Licences", _licences))
 	Updater.changed.connect(_fill)
 	_fill()

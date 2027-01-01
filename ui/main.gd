@@ -226,6 +226,10 @@ func _fill_side() -> void:
 	var folder := Ui.flat("Show data folder", func(): open_path(ProjectSettings.globalize_path(Store.root)), "Copy this folder to back up all clubs and events")
 	folder.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	side.add_child(folder)
+	if Updater.repository != "":
+		var help := Ui.flat("Help", func(): Updater.help(page), "Opens the guide on GitHub, at the part about this screen")
+		help.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		side.add_child(help)
 	var settings := Ui.flat("Settings", go.bind("settings"))
 	settings.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if page == "settings":

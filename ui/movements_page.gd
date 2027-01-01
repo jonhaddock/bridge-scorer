@@ -80,7 +80,10 @@ func _list() -> void:
 	h.add_child(b)
 	var bring := Ui.button("Import a CSV file…", _pick_file)
 	bring.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	add_child(bring)
+	var from_file := Ui.row()
+	add_child(from_file)
+	from_file.add_child(bring)
+	from_file.add_child(Ui.flat("How to write the file", Updater.help.bind("import")))
 	var list := Ui.scroll(self)
 	if Store.data.movements.is_empty():
 		list.add_child(Ui.label("No custom movements yet.", Ui.MUTED))

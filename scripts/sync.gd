@@ -590,7 +590,7 @@ func _explain(r: Dictionary) -> String:
 		"PERMISSION_DENIED":
 			if "has not been used" in t or "is disabled" in t:
 				return "The Firestore database hasn't been created yet. See step 3 of the setup."
-			return "Firebase refused %s. Check that this address is in the access rules, and that the rules are published." % config.email
+			return "The access rules don't let %s in. Add exactly this address to the rules and publish them, then wait a few minutes." % config.email
 		"NOT_FOUND":
 			return "The Firestore database hasn't been created yet. See step 3 of the setup."
 		"RESOURCE_EXHAUSTED":
