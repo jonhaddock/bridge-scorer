@@ -60,16 +60,13 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
 		get_viewport().gui_release_focus() # keeps a score that was typed without pressing Return
-		if Store.data.updates == "auto" and Updater.state == Updater.READY and Store.save() and not Updater.install():
-			Store.data.updates = "ask" # or it would download again at every start, and fail without saying so
-			Store.save()
 		_close()
 	if what == NOTIFICATION_WM_ABOUT and is_inside_tree():
 		go("about")
 	if what == NOTIFICATION_WM_DPI_CHANGE and is_inside_tree():
 		get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
 
-## Sends the last changes before closing, but doesn't wait long for a slow connection.
+## Sends the last changes before closing, but doesn't wait long for a slow connection. Then installs an update that is waiting.
 func _close() -> void:
 	if closing:
 		return
@@ -79,6 +76,10 @@ func _close() -> void:
 		var until := Time.get_ticks_msec() + 4000
 		while Time.get_ticks_msec() < until and Sync.waiting() and not Sync.status in [Sync.OFFLINE, Sync.PROBLEM, Sync.SIGNED_OUT]:
 			await get_tree().create_timer(0.1).timeout
+	# Last, because it replaces the app that this is running from.
+	if Store.data.updates == "auto" and Updater.state == Updater.READY and Store.save() and not Updater.install():
+		Store.data.updates = "ask" # or it would download again at every start, and fail without saying so
+		Store.save()
 	get_tree().quit()
 
 func _cloud_changed(keys: Array) -> void:
@@ -302,9 +303,12 @@ func open_path(path: String) -> void:
 ## Adds to the menu with the app's name at the top of a Mac's screen. Its own About item sends NOTIFICATION_WM_ABOUT.
 func _mac_menu() -> void:
 	if OS.get_name() == "macOS" and NativeMenu.has_system_menu(NativeMenu.APPLICATION_MENU_ID):
-		NativeMenu.add_item(NativeMenu.get_system_menu(NativeMenu.APPLICATION_MENU_ID), "Check for Updates…", func(_tag):
-			go("about")
-			Updater.check(), Callable(), null, KEY_NONE, 1)
+		NativeMenu.add_item(NativeMenu.get_system_menu(NativeMenu.APPLICATION_MENU_ID), "Check for Updates…", _check_for_updates, Callable(), null, KEY_NONE, 1)
+
+## A method, because macOS frees the menu after Godot has shut GDScript down, and freeing a lambda then crashes the app as it closes.
+func _check_for_updates(_tag) -> void:
+	go("about")
+	Updater.check()
 
 func _fill_update_slot() -> void:
 	Ui.clear(update_slot)
