@@ -1,5 +1,5 @@
 extends VBoxContainer
-## Settings: cloud sync through Firebase.
+## Settings: the results folder, and cloud sync through Firebase.
 
 var app
 var out: VBoxContainer
@@ -17,6 +17,7 @@ func _ready() -> void:
 func _draw() -> void:
 	Ui.clear(out)
 	state = null
+	_results_box()
 	var v := _box("Cloud sync")
 	if not Sync.configured():
 		v.add_child(Ui.label("Keeps the same clubs, events and movements on several computers, through a Firebase project that you own. Scoring carries on without Wi-Fi, and changes are sent when it is back. Until this is set up, everything stays on this computer.", Ui.INK, 0, true))
@@ -42,6 +43,35 @@ func _draw() -> void:
 		_sign_in(v)
 	_show_status()
 	_rules_box("Scorers who can sign in")
+
+func _results_box() -> void:
+	var v := _box("Results folder")
+	v.add_child(Ui.label("Rankings, results, table cards and spreadsheets are saved here. This is set separately on each computer.", Ui.INK, 0, true))
+	v.add_child(Ui.label(Exporter.folder(), Ui.MUTED, 0, true))
+	var h := Ui.row()
+	v.add_child(h)
+	h.add_child(Ui.button("Choose folder…", _pick_folder))
+	if Store.data.results_folder != "":
+		h.add_child(Ui.flat("Use Documents > Bridge Scorer", _set_folder.bind("")))
+
+func _pick_folder() -> void:
+	var d := FileDialog.new()
+	d.title = "Choose the results folder"
+	d.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	d.access = FileDialog.ACCESS_FILESYSTEM
+	d.use_native_dialog = true
+	d.current_dir = Exporter.folder() if DirAccess.dir_exists_absolute(Exporter.folder()) else OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	d.dir_selected.connect(func(path):
+		d.queue_free()
+		_set_folder(path))
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered(Vector2i(800, 520))
+
+func _set_folder(path: String) -> void:
+	Store.data.results_folder = path
+	app.save()
+	_draw()
 
 func _box(title: String) -> VBoxContainer:
 	var p := PanelContainer.new()

@@ -2,7 +2,7 @@
 
 Scores duplicate bridge matchpoint pairs events on a Mac. Built for macOS 11 (Big Sur) and later, on Intel and Apple silicon.
 
-**Help with:** [opening the app](#open-the-app) · [updates](#updates) · [scoring an event](#score-an-event) · [seasons](#seasons) · [movements](#movements) · [importing a movement](#import-a-movement-from-a-csv-file) · [your data](#your-data) · [Firebase setup](#cloud-sync-with-firebase) · [Firebase access rules](#access-rules) · [Firebase problems](#if-something-goes-wrong)
+**Help with:** [opening the app](#open-the-app) · [updates](#updates) · [scoring an event](#score-an-event) · [results files](#where-results-are-saved) · [seasons](#seasons) · [movements](#movements) · [importing a movement](#import-a-movement-from-a-csv-file) · [your data](#your-data) · [Firebase setup](#cloud-sync-with-firebase) · [Firebase access rules](#access-rules) · [Firebase problems](#if-something-goes-wrong)
 
 **Help**, at the bottom of the app's sidebar, opens the part of this page about the screen you are on.
 
@@ -13,7 +13,7 @@ Scores duplicate bridge matchpoint pairs events on a Mac. Built for macOS 11 (Bi
 3. Open the Apple menu > System Settings > Privacy & Security, scroll down to Security, and click **Open Anyway**. On macOS 12 and earlier, it is System Preferences > Security & Privacy > General. This button only shows for about an hour after step 2.
 4. Enter your Mac password. After that the app opens normally.
 
-If macOS asks whether Bridge Scorer may use your Documents folder, allow it: that is where results are saved.
+If macOS asks whether Bridge Scorer may use your Documents folder, allow it: that is where results are saved unless you choose another folder.
 
 ## Updates
 
@@ -49,6 +49,26 @@ What you can type for a score:
 | `P` | Passed out |
 | `A60/40` | Adjusted score, North-South's percentage first |
 | `NP` | Not played |
+
+### Where results are saved
+
+Results go to Documents > Bridge Scorer. To use another folder, open **Settings** and press **Choose folder…**. Each computer has its own setting. After you press a print button, the app shows where the file is, with a **Show in Finder** button.
+
+Each file's name starts with the date and the name of the event or season:
+
+| Printed or saved | File name |
+|---|---|
+| Ranking and boards | `2026-12-11-duplicate-friday-1-results.pdf` |
+| Ranking | `2026-12-11-duplicate-friday-1-ranking.pdf` |
+| Boards | `2026-12-11-duplicate-friday-1-boards.pdf` |
+| Scorecards | `2026-12-11-duplicate-friday-1-scorecards.pdf` |
+| Table cards | `2026-12-11-duplicate-friday-1-table-cards.pdf` |
+| Season rankings | `2026-12-18-2026-27-rankings.pdf` |
+
+- Web pages end in `.html` and spreadsheets in `.csv`. If you save a web page as a PDF from your browser, it usually suggests the same name.
+- The date on season rankings is that of the last event counted in them.
+- Printing again replaces the file. After you change an event's date or name, the next print makes a new file beside the old one.
+- If two events on one date have the same name, the later one has `-2` after its name.
 
 ## Seasons
 
@@ -103,13 +123,12 @@ Round,Table,NS,EW,Set
 
 - `clubs`: one file for each club, with its name, members and seasons.
 - `events`: one file for each event, with its players, movement and scores.
-- `movements.json` and `settings.json`: your custom movements, and which club was open.
+- `movements.json` and `settings.json`: your custom movements, and choices such as the results folder.
 - `deleted`: the files of events you deleted. To bring one back, quit the app, drag the file into `events` and open the app again.
 
 Entering a score only writes that event's file. Beside each file is a `.bak`, which is the save before the last one. If a file is damaged, the app opens its `.bak` and tells you. Each event also keeps its players' names, so a lost club file can be rebuilt from its events.
 
 These files are all on one disk, so copy the whole folder somewhere else now and then.
-Results go to Documents > Bridge Scorer. After you press a print button, the app shows where the file is, with a **Show in Finder** button. The folder is named after the event's date and name, so if you change either, what you print next goes into a new folder.
 
 ## Cloud sync with Firebase
 

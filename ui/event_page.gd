@@ -706,12 +706,14 @@ func _results() -> void:
 	var c := Matchpoints.compute(event)
 	var bar := Ui.flow()
 	body.add_child(bar)
-	for x in [["Print ranking", "ranking.html"], ["Print boards", "boards.html"], ["Print ranking and boards", "results.html"], ["Print scorecards", "scorecards.html"]]:
-		var b := Ui.button(x[0], func(): _export(_files(), x[1]), x[1] == "ranking.html")
+	for x in [["Print ranking", "ranking.html", Exporter.ranking_html], ["Print boards", "boards.html", Exporter.boards_html],
+			["Print ranking and boards", "results.html", Exporter.results_html], ["Print scorecards", "scorecards.html", Exporter.scorecards_html]]:
+		var b := Ui.button(x[0], func(): _export({x[1]: x[2].call(club, event)}, x[1]), x[1] == "ranking.html")
 		b.tooltip_text = "Opens ready to print"
 		bar.add_child(b)
 	bar.add_child(saved.pdf_tick())
-	bar.add_child(Ui.button("Save spreadsheets", func(): _export(_files(), "ranking.csv")))
+	bar.add_child(Ui.button("Save spreadsheets", func(): _export(
+		{"ranking.csv": Exporter.ranking_csv(club, event), "boards.csv": Exporter.boards_csv(club, event)}, "ranking.csv")))
 	bar.add_child(Ui.button("Adjust a pair…", _adjust))
 	if c.entered < c.expected:
 		body.add_child(Ui.label("Provisional: %d of %d results entered" % [c.entered, c.expected], Ui.RED))
@@ -736,14 +738,11 @@ func _results() -> void:
 			line.add_child(Ui.cell(Matchpoints.num(r.max), 84, Ui.INK, true))
 			line.add_child(Ui.cell("%.2f" % r.pct, 70, Ui.GREEN, true))
 
-func _files() -> Dictionary:
-	return {"results.html": Exporter.results_html(club, event), "ranking.html": Exporter.ranking_html(club, event),
-		"boards.html": Exporter.boards_html(club, event), "scorecards.html": Exporter.scorecards_html(club, event),
-		"ranking.csv": Exporter.ranking_csv(club, event),
-		"boards.csv": Exporter.boards_csv(club, event)}
-
 func _export(files: Dictionary, open: String) -> void:
-	saved.send(Exporter.folder(club, event), files, open)
+	var named := {}
+	for f in files:
+		named[Exporter.event_file(event, f)] = files[f]
+	saved.send(named, Exporter.event_file(event, open))
 
 func _adjust() -> void:
 	var d := ConfirmationDialog.new()

@@ -6,6 +6,7 @@ var club: Dictionary
 var season
 var out: VBoxContainer
 var by := "players"
+var saved: Output
 
 func _ready() -> void:
 	club = Store.club()
@@ -18,7 +19,7 @@ func _ready() -> void:
 		add_child(Ui.button("Go to Events", app.go.bind("events"), true))
 		get_child(-1).size_flags_horizontal = SIZE_SHRINK_BEGIN
 		return
-	var saved := Output.new()
+	saved = Output.new()
 	saved.app = app
 	var bar := Ui.flow()
 	add_child(bar)
@@ -32,10 +33,9 @@ func _ready() -> void:
 		app.view_season(pick.get_item_metadata(i))
 		app.refresh())
 	bar.add_child(pick)
-	bar.add_child(Ui.button("Print rankings", func(): saved.send(Exporter.season_folder(club, season),
-		{"rankings.html": Exporter.season_html(club, season)}, "rankings.html"), true))
+	bar.add_child(Ui.button("Print rankings", func(): _export({"rankings.html": Exporter.season_html(club, season)}, "rankings.html"), true))
 	bar.add_child(saved.pdf_tick())
-	bar.add_child(Ui.button("Save spreadsheets", func(): saved.send(Exporter.season_folder(club, season),
+	bar.add_child(Ui.button("Save spreadsheets", func(): _export(
 		{"players.csv": Exporter.season_csv(club, season, "players"), "pairs.csv": Exporter.season_csv(club, season, "pairs")}, "players.csv")))
 	add_child(saved)
 	var rules := Ui.flow()
@@ -67,6 +67,12 @@ func _ready() -> void:
 	size_flags_vertical = SIZE_EXPAND_FILL
 	out = Ui.scroll(self)
 	_fill()
+
+func _export(files: Dictionary, open: String) -> void:
+	var named := {}
+	for f in files:
+		named[Exporter.season_file(club, season, f)] = files[f]
+	saved.send(named, Exporter.season_file(club, season, open))
 
 func _change(what: String, v: int) -> void:
 	season[what] = v

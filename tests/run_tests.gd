@@ -390,6 +390,25 @@ func exports() -> void:
 	eq(Store.data.print_pdf, true, "remembers the PDF tick box")
 	ok("Table 2" in Exporter.movement_html(c, e), "cards")
 	eq(Exporter.boards_csv(c, e).split("\r\n").size(), 1 + 6 + 1, "one csv line per result")
+	eq(Exporter.slug("Duplicate Friday 1"), "duplicate-friday-1", "plain file name")
+	eq(Exporter.slug(" Zoë's / Men’s: Pairs! "), "zoës-mens-pairs", "awkward file name")
+	eq(Exporter.event_file(e, "results.pdf"), "2027-01-05-tuesday-results.pdf", "event file")
+	c = Store.club() # loading made new copies
+	e = c.events[0]
+	var twin = Store.add_event(Store.add_club("Other"), "TUESDAY", "2027-01-05")
+	var two = Store.add_event(c, "Tuesday 2", "2027-01-05")
+	var later = Store.add_event(c, "Tuesday", "2027-01-12")
+	eq([e, twin, two, later].map(func(x): return Exporter.event_file(x, "a")),
+		["2027-01-05-tuesday-a", "2027-01-05-tuesday-2-a", "2027-01-05-tuesday-2-2-a", "2027-01-12-tuesday-a"], "no two events share a file")
+	later.name = "???"
+	eq(Exporter.event_file(later, "a"), "2027-01-12-event-a", "a name with no letters")
+	eq(Pdf._parse(Exporter.titled(rk, "x-ranking")).title, "x-ranking", "page title for the browser to suggest")
+	eq(Exporter.folder(), Exporter.usual_folder(), "usual folder")
+	Store.data.results_folder = "/tmp/Club results"
+	Store.save()
+	Store.load_data()
+	eq(Exporter.folder(), "/tmp/Club results", "remembers the results folder")
+	Store.data.results_folder = ""
 	eq(Exporter.safe("../a/b:c"), "-a-b-c", "safe names")
 
 func seasons() -> void:
@@ -437,6 +456,7 @@ func seasons() -> void:
 	eq([c1.done.size(), c1.open.size()], [1, 1], "an unfinished event waits")
 	eq(c1.players[0].played, 1, "and doesn't count")
 	ok("M0 &amp; M1" in Exporter.season_html(c, s), "season page")
+	eq(Exporter.season_file(c, s, "rankings.pdf"), "2026-10-01-2026-27-rankings.pdf", "season file, dated by the last event counted")
 	ok(Pdf.from_html(Exporter.season_html(c, s)).size() > 1000, "season pdf")
 	eq(Exporter.season_csv(c, s, "pairs").split("\r\n").size(), 1 + 4 + 1, "season spreadsheet")
 	# Saving, and getting seasons back from the events if the club's file is lost.
