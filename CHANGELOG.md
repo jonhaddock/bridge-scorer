@@ -1,7 +1,5 @@
 # What's new
 
-## 0.11
+## 0.12
 
-- Choose the folder that results are saved in, under Settings.
-- Every file's name now starts with the date and the event or season, such as `2026-12-11-duplicate-friday-1-results.pdf`. Files go straight into the results folder, not into a folder for each event.
-- A print button saves only what you print.
+- Export a custom movement to a CSV file, with the new **Export…** button beside each one under Custom movements. **Import a CSV file** reads it back exactly, on this computer or another.

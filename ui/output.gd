@@ -19,13 +19,13 @@ func send(files: Dictionary, open: String) -> void:
 	if err != "":
 		app.tell(err)
 		return
-	_show_saved(dir, open)
+	show_saved(dir, open)
 	if open.ends_with(".csv"):
 		OS.shell_show_in_file_manager(dir.path_join(open))
 	else:
 		app.open_path(dir.path_join(open))
 
-func _show_saved(dir: String, file: String) -> void:
+func show_saved(dir: String, file: String) -> void:
 	Ui.clear(self)
 	var home := OS.get_environment("HOME")
 	var shown := dir.trim_prefix(home + "/") if home != "" else dir

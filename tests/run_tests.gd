@@ -553,6 +553,30 @@ func importing() -> void:
 	var idle := MovementCsv.read("Tables,3\nWinners,1\n" + top + "1,1,1,2,1\n2,2,1,3,2", "Idle")
 	eq(idle.movement.rounds, [[[1, 2, 1], [0, 0, 0], [0, 0, 0]], [[0, 0, 0], [1, 3, 2], [0, 0, 0]]], "idle tables")
 	eq(idle.movement.name, "Idle", "name from the file")
+	# What is exported comes back the same.
+	var made := []
+	for t in range(2, 9):
+		for base in Movement.standards(t):
+			made.append(Movement.adjusted(base, base.rounds.size(), 1 if t % 2 else 0))
+	var odd: Dictionary = Movement.mitchell(5)
+	odd.rounds[1][2] = [0, 0, 0] # an idle table
+	for r in [2, 4]: # blank rounds, one of them last
+		odd.rounds[r] = range(5).map(func(_i): return [0, 0, 0])
+	odd.merge({"tables": 6, "sets": 7, "winners": 1}, true)
+	for r in odd.rounds:
+		r.append([0, 0, 0])
+	made.append(odd)
+	var names := ["6W", "Club, \"five\" table", "NS, EW; spécial", "=five", "-", "'quoted'", "Round,NS;EW"]
+	for i in made.size():
+		var was: Dictionary = made[i]
+		was.merge({"name": names[i % names.size()], "per_set": i % 16 + 1}, true)
+		var back := MovementCsv.read(MovementCsv.write(was), "x")
+		ok(back.has("movement"), "export %s %s" % [was.name, back.get("error", "")])
+		for k in ["name", "tables", "sets", "per_set", "rounds"]:
+			eq(back.movement[k], was[k], "exported " + k)
+		eq(Movement.two_winners(back.movement), Movement.two_winners(was), "exported winners")
+		eq(back.notes, [], "exported notes")
+	ok("says 1 rounds" in MovementCsv.read("Rounds,1\n" + top + "1,1,1,2,1\n2,1,1,3,2", "x").get("error", ""), "too few rounds")
 	# One winner by choice, with no arrow-switching.
 	var m := Movement.mitchell(5)
 	ok(Movement.two_winners(m), "Mitchell has two")

@@ -9,6 +9,7 @@ var verdict: VBoxContainer
 var save_button: Button
 var import_notes := []
 var one_winner: CheckBox
+var saved: Output
 
 func _ready() -> void:
 	_list()
@@ -84,6 +85,9 @@ func _list() -> void:
 	add_child(from_file)
 	from_file.add_child(bring)
 	from_file.add_child(Ui.flat("How to write the file", Updater.help.bind("import")))
+	saved = Output.new()
+	saved.app = app
+	add_child(saved)
 	var list := Ui.scroll(self)
 	if Store.data.movements.is_empty():
 		list.add_child(Ui.label("No custom movements yet.", Ui.MUTED))
@@ -108,6 +112,9 @@ func _list() -> void:
 			draft = m.duplicate(true)
 			draft.name += " copy"
 			_edit()))
+		var out := Ui.button("Export…", _pick_export.bind(m))
+		out.tooltip_text = "Saves it as a CSV file, which Import a CSV file reads back"
+		line.add_child(out)
 		line.add_child(Ui.flat("Delete", func(): app.confirm("Delete the movement %s? Events already using it keep their own copy." % m.name, "Delete", func():
 			Store.data.movements.erase(m)
 			app.save()
@@ -127,6 +134,29 @@ func _pick_file() -> void:
 	d.canceled.connect(d.queue_free)
 	add_child(d)
 	d.popup_centered(Vector2i(800, 520))
+
+func _pick_export(m: Dictionary) -> void:
+	var d := FileDialog.new()
+	d.title = "Export a movement"
+	d.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	d.access = FileDialog.ACCESS_FILESYSTEM
+	d.use_native_dialog = true
+	d.filters = PackedStringArray(["*.csv ; CSV files"])
+	d.current_dir = OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	d.current_file = Exporter.safe(m.name) + ".csv"
+	d.file_selected.connect(func(path):
+		d.queue_free()
+		_export(m, path))
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered(Vector2i(800, 520))
+
+func _export(m: Dictionary, path: String) -> void:
+	var err := Exporter.write(path.get_base_dir(), {path.get_file(): MovementCsv.write(m)})
+	if err != "":
+		app.tell(err)
+		return
+	saved.show_saved(path.get_base_dir(), path.get_file())
 
 func _import(path: String) -> void:
 	var bytes := FileAccess.get_file_as_bytes(path)
