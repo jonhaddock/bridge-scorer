@@ -62,7 +62,7 @@ jobs:
           from=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION
           curl -sSfLO $from/Godot_v${GODOT_VERSION}_win64.exe.zip
           curl -sSfL $from/SHA512-SUMS.txt | grep -E " +Godot_v${GODOT_VERSION}_win64.exe.zip$" | sha512sum -c
-          unzip -q Godot_v${GODOT_VERSION}_win64.exe.zip
+          python -m zipfile -e Godot_v${GODOT_VERSION}_win64.exe.zip .
           cd - && godot=~/godot/Godot_v${GODOT_VERSION}_win64_console.exe
           $godot --headless --path . --import
           timeout 300 $godot --headless --path . res://tests/run_tests.tscn
