@@ -1,0 +1,59 @@
+name: Crash hunt
+on:
+  push:
+    branches: [claude/crash-hunt]
+permissions: { contents: read }
+env: { GODOT_VERSION: 4.6.3-stable }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          mkdir ~/godot && cd ~/godot
+          from=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION
+          curl -sSfLO $from/Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          curl -sSfLO $from/Godot_v${GODOT_VERSION}_export_templates.tpz
+          unzip -q Godot_v${GODOT_VERSION}_linux.x86_64.zip
+          to=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}; mkdir -p $to
+          unzip -qj Godot_v${GODOT_VERSION}_export_templates.tpz templates/macos.zip templates/version.txt -d $to
+          echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> $GITHUB_ENV
+      - run: |
+          out=$PWD/build; mkdir -p $out
+          for v in bfae97c 74bc830; do
+            git worktree add /tmp/$v $v; cp hunt/driver.gd /tmp/$v/scripts/driver.gd
+            sed -i 's|^\[autoload\]|[autoload]\n\nDriver="*res://scripts/driver.gd"|' /tmp/$v/project.godot
+            (cd /tmp/$v && bash tools/build.sh $out/$v.zip)
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: build/*.zip }
+  mac:
+    needs: build
+    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: build }
+      - run: |
+          sw_vers; uname -m
+          data="$HOME/Library/Application Support/Godot/app_userdata/Bridge Scorer"; mkdir -p "$data"
+          crashes() { ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i bridge || true; }
+          run() { echo "== $1 / $2"; echo "$2" > "$data/drive.txt"; "/tmp/$1/Bridge Scorer.app/Contents/MacOS/"* > /tmp/out.txt 2>&1 & p=$!
+            for i in $(seq ${3:-150}); do kill -0 $p 2>/dev/null || break; sleep 1; done; kill -0 $p 2>/dev/null && { echo STILL RUNNING; kill -9 $p; }
+            wait $p; echo "exit $?"; grep -v "^$" /tmp/out.txt | tail -${4:-30}; crashes; }
+          for v in bfae97c 74bc830; do mkdir -p /tmp/$v; ditto -x -k build/$v.zip /tmp/$v; done
+          run 74bc830 net
+          for q in 0 0.05 0.3 1; do run 74bc830 "quit $q" 30 4; done
+          rm -f "$data/firebase.json"
+          echo "== real update from 0.8, with a made-up sign-in saved"
+          echo '{"project":"demo-none","api_key":"fake","email":"a@example.com","refresh":"fake","scorers":[]}' > "$data/firebase.json"
+          ditto /tmp/bfae97c "/Applications/"; echo update > "$data/drive.txt"
+          open "/Applications/Bridge Scorer.app"
+          for i in $(seq 90); do [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' '/Applications/Bridge Scorer.app/Contents/Info.plist')" = 0.9 ] && break; sleep 1; done
+          sleep 15; /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "/Applications/Bridge Scorer.app/Contents/Info.plist"; pgrep -fl "Bridge Scorer" || echo NOT RUNNING
+          cat "$data/logs/"*.log | tail -60
+          osascript -e 'tell application "Bridge Scorer" to quit' || true; sleep 6; pgrep -fl "Bridge Scorer" || echo closed
+          echo "== crash reports"; crashes
+          for f in ~/Library/Logs/DiagnosticReports/*ridge*; do [ -e "$f" ] && head -c 9000 "$f"; done; true
