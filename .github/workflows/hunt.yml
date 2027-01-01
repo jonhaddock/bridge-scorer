@@ -30,30 +30,25 @@ jobs:
         with: { name: app, path: build/*.zip }
   mac:
     needs: build
-    strategy: { fail-fast: false, matrix: { os: [macos-14, macos-15, macos-15-intel] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
       - uses: actions/download-artifact@v4
         with: { name: app, path: build }
       - run: |
-          sw_vers; uname -m
+          set +e
           data="$HOME/Library/Application Support/Godot/app_userdata/Bridge Scorer"; mkdir -p "$data"
-          crashes() { ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i bridge || true; }
-          run() { echo "== $1 / $2"; echo "$2" > "$data/drive.txt"; "/tmp/$1/Bridge Scorer.app/Contents/MacOS/"* > /tmp/out.txt 2>&1 & p=$!
-            for i in $(seq ${3:-150}); do kill -0 $p 2>/dev/null || break; sleep 1; done; kill -0 $p 2>/dev/null && { echo STILL RUNNING; kill -9 $p; }
-            wait $p; echo "exit $?"; grep -v "^$" /tmp/out.txt | tail -${4:-30}; crashes; }
           for v in bfae97c 74bc830; do mkdir -p /tmp/$v; ditto -x -k build/$v.zip /tmp/$v; done
-          run 74bc830 net
-          for q in 0 0.05 0.3 1; do run 74bc830 "quit $q" 30 4; done
-          rm -f "$data/firebase.json"
-          echo "== real update from 0.8, with a made-up sign-in saved"
-          echo '{"project":"demo-none","api_key":"fake","email":"a@example.com","refresh":"fake","scorers":[]}' > "$data/firebase.json"
-          ditto /tmp/bfae97c "/Applications/"; echo update > "$data/drive.txt"
-          open "/Applications/Bridge Scorer.app"
-          for i in $(seq 90); do [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' '/Applications/Bridge Scorer.app/Contents/Info.plist')" = 0.9 ] && break; sleep 1; done
-          sleep 15; /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "/Applications/Bridge Scorer.app/Contents/Info.plist"; pgrep -fl "Bridge Scorer" || echo NOT RUNNING
-          cat "$data/logs/"*.log | tail -60
-          osascript -e 'tell application "Bridge Scorer" to quit' || true; sleep 6; pgrep -fl "Bridge Scorer" || echo closed
-          echo "== crash reports"; crashes
-          for f in ~/Library/Logs/DiagnosticReports/*ridge*; do [ -e "$f" ] && head -c 9000 "$f"; done; true
+          cat > ent.plist <<X
+          <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.get-task-allow</key><true/></dict></plist>
+          X
+          for v in bfae97c 74bc830; do for m in offline updates quit-1; do
+            rm -rf "$data"; mkdir -p "$data/data"; echo "$m" | sed 's/quit-/quit /' > "$data/drive.txt"
+            [ $m = offline ] && echo '{"updates":"off"}' > "$data/data/settings.json"
+            bin=$(ls /tmp/$v/*.app/Contents/MacOS/*); "$bin" > /tmp/out.txt 2>&1; echo "RESULT $v $m exit $?"; grep "DRIVER\|ERR\|terminating" /tmp/out.txt | tail -5
+          done; done
+          rm -rf "$data"; mkdir -p "$data"; echo "updates" > "$data/drive.txt"
+          codesign -f -s - --entitlements ent.plist "/tmp/74bc830/Bridge Scorer.app"
+          bin=$(ls /tmp/74bc830/*.app/Contents/MacOS/*)
+          perl -e 'alarm 120; exec @ARGV' lldb -b -o "breakpoint set -n __cxa_throw" -o run -o bt -o quit "$bin" 2>&1 | tail -50

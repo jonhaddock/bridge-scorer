@@ -12,6 +12,9 @@ func _ready():
 		await Updater.download(); note("state %d %s" % [Updater.state, Updater.problem])
 		DirAccess.remove_absolute("user://drive.txt")
 		main.restart_to_update()
+	elif mode in ["offline", "updates"]:
+		await get_tree().create_timer(3).timeout
+		note("updater %d" % Updater.state); get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
 	elif mode == "net":
 		Sync.set_up("apiKey: 'fake', projectId: 'demo-none'")
 		main.go("settings")
