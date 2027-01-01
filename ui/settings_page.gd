@@ -70,11 +70,13 @@ func _sign_in(v: VBoxContainer) -> void:
 		if go.disabled:
 			return
 		go.disabled = true
+		go.text = "Signing in…"
 		note.text = ""
 		var wrong: String = await Sync.sign_in(email.text.strip_edges(), pass_box.text)
 		if not is_inside_tree() or not is_instance_valid(go):
 			return
 		go.disabled = false
+		go.text = "Sign in"
 		if wrong == "":
 			_draw()
 		else:
@@ -98,7 +100,8 @@ func _show_status() -> void:
 		return
 	state.text = describe()
 	state.add_theme_color_override("font_color", Ui.RED if Sync.status == Sync.PROBLEM else Ui.INK)
-	trouble.visible = Sync.status == Sync.PROBLEM
+	trouble.visible = Sync.status in [Sync.PROBLEM, Sync.OFFLINE]
+	trouble.get_child(1).visible = Sync.status == Sync.PROBLEM
 
 func _open_rules() -> void:
 	OS.shell_open("https://console.firebase.google.com/project/%s/firestore/rules" % (Sync.config.project if Sync.configured() else "_"))

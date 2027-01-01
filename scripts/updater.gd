@@ -195,19 +195,25 @@ func swap(fresh: String, current: String, aside: String) -> String:
 func open_after_quit() -> void:
 	OS.create_process("/bin/sh", ["-c", "n=0; while kill -0 \"$1\" 2>/dev/null && [ $n -lt 300 ]; do sleep 0.2; n=$((n+1)); done; /usr/bin/open \"$2\"", "sh", str(OS.get_process_id()), bundle])
 
-func _fetch(url: String, file: String, limit: float) -> Dictionary:
+func _fetch(url: String, file: String, limit: float, own := false) -> Dictionary:
 	_http = HTTPRequest.new()
 	_http.use_threads = true
 	_http.timeout = limit
 	_http.download_file = file
+	if own:
+		_http.set_tls_options(TLSOptions.client(Net.certificates()))
+	var failed := HTTPRequest.RESULT_SUCCESS
 	add_child(_http)
 	var out := {"code": 0, "body": PackedByteArray()}
 	if _http.request(url, ["User-Agent: Bridge-Scorer", "Accept: application/vnd.github+json" if file == "" else "Accept: application/octet-stream"]) == OK:
 		var r: Array = await _http.request_completed
+		failed = r[0]
 		if r[0] == HTTPRequest.RESULT_SUCCESS:
 			out = {"code": r[1], "body": r[3]}
 	_http.queue_free()
 	_http = null
+	if failed == HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR and not own:
+		return await _fetch(url, file, limit, true)
 	return out
 
 func _fail(why: String) -> void:

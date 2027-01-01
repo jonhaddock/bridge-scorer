@@ -97,6 +97,6 @@ func _button(text: String, action: Callable, primary: bool) -> void:
 func _licences() -> void:
 	var d := AcceptDialog.new()
 	d.title = "Licences"
-	var text := "Bridge Scorer is made with Godot Engine.\n\n%s\n\nIt uses the Open Sans font.\n\n%s" % [Engine.get_license_text(), FileAccess.get_file_as_string("res://fonts/OpenSans-licence.txt")]
+	var text := "Bridge Scorer is made with Godot Engine.\n\n%s\n\nIt uses the Open Sans font.\n\n%s\n\nIt includes Mozilla's list of certificate authorities, under the Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/" % [Engine.get_license_text(), FileAccess.get_file_as_string("res://fonts/OpenSans-licence.txt")]
 	Ui.scroll(d).add_child(Ui.label(text, Ui.INK, 13, true))
 	app._show(d, Vector2i(640, 480))

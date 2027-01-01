@@ -41,6 +41,8 @@ var _unwritten := {} # keys whose base still has to reach the disk
 var _state_written := 0
 var _token := ""
 var _token_ends := 0.0
+var _own_certificates := false # see _post
+var _only_ipv4 := false
 var _busy := false
 var _again := false
 var _applying := false
@@ -539,22 +541,58 @@ func _set_status(s: int, text := "") -> void:
 	message = text
 	status_changed.emit()
 
+## Sends a request, trying another way round if this computer can't connect the usual way.
+func _post(url: String, headers: PackedStringArray, body: String) -> Array:
+	var host := Net.host_of(url)
+	var got := [HTTPRequest.RESULT_REQUEST_FAILED]
+	for go in 3:
+		var h := HTTPRequest.new()
+		h.timeout = 30
+		h.use_threads = not OS.has_feature("web")
+		add_child(h)
+		var to := url
+		var extra := PackedStringArray()
+		if url.begins_with("https://"):
+			var address := await _ipv4(host) if _only_ipv4 else ""
+			if address != "": # asks for the address by number, but still checks that it is the right host
+				to = url.replace("://" + host, "://" + address)
+				extra.append("Host: " + url.get_slice("/", 2))
+			if _own_certificates or address != "":
+				h.set_tls_options(TLSOptions.client(Net.certificates() if _own_certificates else null, host if address != "" else ""))
+		if h.request(to, headers + extra, HTTPClient.METHOD_POST, body) == OK:
+			got = await h.request_completed
+		h.queue_free()
+		if url.begins_with("https://") and not OS.has_feature("web"):
+			if got[0] == HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR and not _own_certificates:
+				_own_certificates = true
+				continue
+			if got[0] in [HTTPRequest.RESULT_CANT_CONNECT, HTTPRequest.RESULT_TIMEOUT] and not _only_ipv4:
+				_only_ipv4 = true # IPv6 can be set up but lead nowhere. Browsers work round that; Godot doesn't.
+				continue
+		break
+	if got[0] != HTTPRequest.RESULT_SUCCESS: # start from the usual way next time
+		_own_certificates = false
+		_only_ipv4 = false
+	return got
+
+func _ipv4(host: String) -> String:
+	var id := IP.resolve_hostname_queue_item(host, IP.TYPE_IPV4)
+	if id == IP.RESOLVER_INVALID_ID:
+		return ""
+	while IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_WAITING:
+		await get_tree().process_frame
+	var address := IP.get_resolve_item_address(id) if IP.get_resolve_item_status(id) == IP.RESOLVER_STATUS_DONE else ""
+	IP.erase_resolve_item(id)
+	return address
+
 ## Returns {"code": 0 if nothing answered, "data", "reason", "text"}.
 func _call_json(url: String, body: Dictionary, with_token := false) -> Dictionary:
-	var h := HTTPRequest.new()
-	h.timeout = 30
-	h.use_threads = not OS.has_feature("web")
-	add_child(h)
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	if with_token:
 		headers.append("Authorization: Bearer " + _token)
-	if h.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(body)) != OK:
-		h.queue_free()
-		return {"code": 0}
-	var got: Array = await h.request_completed
-	h.queue_free()
+	var got := await _post(url, headers, JSON.stringify(body))
 	if got[0] != HTTPRequest.RESULT_SUCCESS:
-		return {"code": 0}
+		return {"code": 0, "text": Net.why(got[0], Net.host_of(url))}
 	var data = JSON.parse_string(got[3].get_string_from_utf8())
 	var out := {"code": got[1], "data": data, "reason": "", "text": ""}
 	if data is Array and not data.is_empty() and data[0] is Dictionary and data[0].has("error"):
@@ -562,7 +600,7 @@ func _call_json(url: String, body: Dictionary, with_token := false) -> Dictionar
 		if out.code == 200:
 			out.code = int(data.error.get("code", 500))
 	if out.code == 200 and data == null:
-		return {"code": 0} # a Wi-Fi sign-in page, most likely
+		return {"code": 0, "text": "Something else answered instead of %s. If this Wi-Fi has a sign-in page, open a website and sign in there first." % Net.host_of(url)}
 	if data is Dictionary and data.get("error") is Dictionary:
 		out.text = str(data.error.get("message", ""))
 		out.reason = str(data.error.get("status", "")) if with_token else out.text.get_slice(" ", 0)
@@ -572,7 +610,7 @@ func _call_json(url: String, body: Dictionary, with_token := false) -> Dictionar
 
 func _explain(r: Dictionary) -> String:
 	if r.get("code", 0) == 0:
-		return "Firebase can't be reached. Check the internet connection."
+		return "Firebase can't be reached. " + r.get("text", "Check the internet connection.")
 	if r.code == -1:
 		return r.text
 	var t: String = r.get("text", "")

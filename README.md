@@ -194,7 +194,11 @@ Start with the computer that has your data, and copy its data folder somewhere s
 | Signing in with a password isn't turned on | Do step 2, part 2. |
 | The Firestore database hasn't been created yet | Do step 3. If you did, its name must be `(default)`. |
 | Firebase doesn't recognise the key | Press **Turn off cloud sync**, then do step 5 again with a fresh copy. |
-| Firebase can't be reached | Check the internet connection. Carry on scoring: changes are sent when it is back. |
+| Firebase can't be reached | Carry on scoring: changes are sent when it is back. The rest of the message says what failed; the next lines say what to check. |
+| … couldn't be looked up | Check the internet connection. If websites open, a DNS filter, parental control or security app may be blocking the address. |
+| … didn't answer | See whether a firewall, security app or VPN blocks Bridge Scorer, and try without it or on another network, such as a phone's. The app doesn't use a proxy that is set in macOS. |
+| A secure connection couldn't be made | Check the computer's date, time and time zone. If they are right, a security app, VPN or work network is probably inspecting secure connections. Exempt `googleapis.com` or Bridge Scorer from that. |
+| Something else answered | The Wi-Fi has a sign-in page. Open any website and sign in there. |
 | Today's free Firebase allowance is used up | Carry on scoring. Syncing starts again the next day. |
 
 Whatever it says, your scores are still saved on your computer.

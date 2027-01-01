@@ -20,6 +20,7 @@ func _ready() -> void:
 	scoring()
 	merging()
 	helping()
+	connecting()
 	movements()
 	matchpointing()
 	seating()
@@ -633,3 +634,12 @@ func helping() -> void:
 	for m in RegEx.create_from_string("\\]\\(#([^)]+)\\)").search_all(FileAccess.get_file_as_string("res://README.md")):
 		ok(m.get_string(1) in anchors, "README link to " + m.get_string(1))
 	ok(Sync.rules(["anne@example.com", "bill@example.com"]).strip_edges() in FileAccess.get_file_as_string("res://README.md"), "the README shows the rules the app makes")
+
+func connecting() -> void:
+	var c := Net.certificates()
+	ok(c != null and c.save_to_string().count("BEGIN") > 100, "the certificate list opens")
+	eq(Net.host_of("https://a.example.com:8/v1/x?k=https://b"), "a.example.com", "host")
+	var said := {}
+	for r in [HTTPRequest.RESULT_CANT_RESOLVE, HTTPRequest.RESULT_CANT_CONNECT, HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR, HTTPRequest.RESULT_CONNECTION_ERROR]:
+		said[Net.why(r, "a.example.com")] = true
+	eq(said.size(), 4, "each failure has its own message")
