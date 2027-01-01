@@ -95,9 +95,6 @@ if [x.name for x in home.iterdir()] != [name] or (data / "updates").exists():
 if not windows and not os.access(app, os.X_OK):
     fail("The new version can't be run.")
 print(f"Updated to {version}, and it opened.")
-if len(sys.argv) > 4:
-    from PIL import ImageGrab
-    ImageGrab.grab().save(sys.argv[4])
 stop()
 time.sleep(1)
 p = subprocess.Popen([app], cwd=home)

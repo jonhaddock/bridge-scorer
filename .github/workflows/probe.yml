@@ -14,7 +14,10 @@ jobs:
           $g --headless --path . --import >/dev/null 2>&1
           timeout 90 $g --path . res://tests/probe.tscn || true
           pip install -q pillow
-          powershell -c "Get-Process | ? MainWindowTitle | select Name,MainWindowTitle"
-          python -c "from PIL import ImageGrab; ImageGrab.grab().save('probe-screen.png')"
-      - uses: actions/upload-artifact@v4
-        with: { name: probe, path: probe-*.png }
+          powershell -c "Get-CimInstance Win32_Process | ? CommandLine -match 'probe' | select CommandLine | fl" | head -20
+          python -c "
+          import base64,io,glob
+          from PIL import Image,ImageGrab
+          ImageGrab.grab().save('probe-screen.png')
+          for f in glob.glob('probe-*.png'):
+              b=io.BytesIO(); Image.open(f).convert('RGB').save(b,'JPEG',quality=55); print('PIC',f,base64.b64encode(b.getvalue()).decode())"

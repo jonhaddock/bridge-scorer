@@ -67,11 +67,7 @@ jobs:
           $godot --headless --path . --import
           timeout 300 $godot --headless --path . res://tests/run_tests.tscn
           rm -rf "$APPDATA/Godot/app_userdata/Bridge Scorer"
-      - run: pip install pillow
-      - run: python tools/test_update.py build/old/Bridge-Scorer-Windows.zip build/Bridge-Scorer-Windows.zip 8765 window.png
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: windows-picture, path: window.png }
+      - run: python tools/test_update.py build/old/Bridge-Scorer-Windows.zip build/Bridge-Scorer-Windows.zip 8765
   update-on-linux:
     needs: build
     runs-on: ubuntu-latest
