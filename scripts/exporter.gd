@@ -196,9 +196,9 @@ static func season_csv(club: Dictionary, season: Dictionary, by: String) -> Stri
 	var rows := [["Place", "Player" if by == "players" else "Pair", "Events", "Counted", "Best percent", "Average percent"]]
 	for r in Season.compute(club, season)[by]:
 		rows.append([Season.place_text(r), r.name, r.played, r.counted, "%.2f" % r.best, "%.2f" % r.average])
-	return _csv(rows)
+	return csv(rows)
 
-static func _csv(rows: Array) -> String:
+static func csv(rows: Array) -> String:
 	var out := "\uFEFF" # lets Excel read accented names
 	for r in rows:
 		out += ",".join(r.map(func(v):
@@ -217,7 +217,7 @@ static func ranking_csv(club: Dictionary, event: Dictionary) -> String:
 				var m = Store.member(club, id)
 				who += [m.name, m.number] if m != null else ["", ""]
 			rows.append([g.title, Matchpoints.place_text(r), r.pair] + who + [r.boards, snappedf(r.mp, 0.01), snappedf(r.max, 0.01), "%.2f" % r.pct])
-	return _csv(rows)
+	return csv(rows)
 
 static func boards_csv(club: Dictionary, event: Dictionary) -> String:
 	var rows := [["Board", "Round", "Table", "NS pair", "NS players", "EW pair", "EW players", "Result", "NS score", "NS matchpoints", "EW matchpoints"]]
@@ -227,7 +227,7 @@ static func boards_csv(club: Dictionary, event: Dictionary) -> String:
 		rows.append([r.board, r.round, r.table, r.ns, Store.pair_name(club, event, r.ns), r.ew, Store.pair_name(club, event, r.ew),
 			r.res.get("label", ""), r.res.ns if r.res.kind == "score" else "",
 			"" if r.ns_mp == null else snappedf(r.ns_mp, 0.01), "" if r.ew_mp == null else snappedf(r.ew_mp, 0.01)])
-	return _csv(rows)
+	return csv(rows)
 
 ## Writes files (text or bytes) into dir. Returns "" if all went well, or a message.
 static func write(dir: String, files: Dictionary) -> String:

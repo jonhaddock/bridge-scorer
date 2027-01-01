@@ -1,9 +1,26 @@
 class_name MovementCsv
-## Reads a movement from a CSV file. The format is described in README.md.
+## Reads and writes a movement as a CSV file. The format is described in README.md.
 
 const MAX_ROUNDS := 60
 const MAX_TABLES := 30
 const MAX_SETS := 99
+
+## The text of a file that read() turns back into the same movement.
+static func write(m: Dictionary) -> String:
+	var rows := [["Name", m.name.strip_edges()], ["Tables", int(m.tables)], ["Board sets", int(m.sets)],
+		["Boards per set", int(m.per_set)], ["Winners", 2 if Movement.two_winners(m) else 1]]
+	var games := []
+	var blank := false
+	for r in m.rounds.size():
+		var before := games.size()
+		for t in m.rounds[r].size():
+			var c: Array = m.rounds[r][t]
+			if int(c[0]) > 0:
+				games.append([r + 1, t + 1, int(c[0]), int(c[1]), int(c[2])])
+		blank = blank or games.size() == before
+	if blank: # without this, a round with no lines looks like a mistake
+		rows.append(["Rounds", m.rounds.size()])
+	return Exporter.csv(rows + [["Round", "Table", "NS", "EW", "Set"]] + games)
 
 ## Returns {movement, notes: []} or {error}.
 static func read(text: String, fallback_name: String) -> Dictionary:
@@ -38,7 +55,10 @@ static func read(text: String, fallback_name: String) -> Dictionary:
 	var notes := []
 	var m: Dictionary
 	if cols.has("round") and cols.has("table"):
-		m = _from_rounds(games)
+		var said: String = info.get("rounds", "")
+		if said != "" and (not said.is_valid_int() or int(said) < 1 or int(said) > MAX_ROUNDS):
+			return _err("“%s” isn't a sensible number of rounds." % said)
+		m = _from_rounds(games, int(said))
 	else:
 		m = _from_standard(games)
 		if not m.has("error"):
@@ -47,6 +67,8 @@ static func read(text: String, fallback_name: String) -> Dictionary:
 	if m.has("error"):
 		return m
 	m.name = info.get("name", "").strip_edges() if info.get("name", "").strip_edges() != "" else fallback_name
+	if m.name.length() > 1 and m.name[0] == "'" and m.name[1] in "=+-@": # added by Exporter.csv
+		m.name = m.name.substr(1)
 	for x in [["tables", "tables", MAX_TABLES], ["boardsets", "sets", MAX_SETS]]:
 		if info.has(x[0]):
 			var v: String = info[x[0]]
@@ -72,15 +94,18 @@ static func read(text: String, fallback_name: String) -> Dictionary:
 		notes.append("The file says two winners, but pairs change direction, so there will be one overall winner.")
 	return {"movement": m, "notes": notes}
 
-static func _from_rounds(games: Array) -> Dictionary:
+## If the file says how many rounds there are, those without lines are blank. Otherwise they are mistakes.
+static func _from_rounds(games: Array, said: int) -> Dictionary:
 	var top := {"round": 0, "table": 0, "set": 0}
 	for g in games:
 		for k in top:
 			top[k] = maxi(top[k], g[k])
 	if top.round > MAX_ROUNDS or top.table > MAX_TABLES or top.set > MAX_SETS:
 		return _err("A movement can have up to %d rounds, %d tables and %d board sets." % [MAX_ROUNDS, MAX_TABLES, MAX_SETS])
+	if said > 0 and said < top.round:
+		return _err("The file says %d rounds, but its lines use %d." % [said, top.round])
 	var rounds := []
-	for r in top.round:
+	for r in maxi(said, top.round):
 		var row := []
 		for t in top.table:
 			row.append([0, 0, 0])
@@ -92,7 +117,7 @@ static func _from_rounds(games: Array) -> Dictionary:
 		rounds[g.round - 1][g.table - 1] = [g.ns, g.ew, g.set]
 		used[g.round] = true
 	for r in range(1, top.round + 1):
-		if not used.has(r):
+		if said == 0 and not used.has(r):
 			return _err("Round %d is missing." % r)
 	return _movement(top.table, top.set, rounds)
 
@@ -144,28 +169,34 @@ static func _rows(text: String) -> Array:
 	text = text.trim_prefix("\uFEFF").replace("\r\n", "\n").replace("\r", "\n")
 	var sep := ","
 	for line in text.split("\n"):
-		var p := _plain(line)
-		if "ns" in p and "ew" in p:
-			for s in [";", "\t"]:
-				if s in line:
-					sep = s
+		var found := [",", ";", "\t"].filter(func(s):
+			var h := _header(_split(line, s))
+			return h.has("ns") and h.has("ew"))
+		if not found.is_empty():
+			sep = found[0]
 			break
-	var out := []
-	for line in text.split("\n"):
-		var row := []
-		var cell := ""
-		var quoted := false
-		for ch in line:
-			if ch == "\"":
-				quoted = not quoted
-			elif ch == sep and not quoted:
-				row.append(cell.strip_edges())
-				cell = ""
-			else:
-				cell += ch
-		row.append(cell.strip_edges())
-		out.append(row)
-	return out
+	return Array(text.split("\n")).map(func(line): return _split(line, sep))
+
+static func _split(line: String, sep: String) -> Array:
+	var row := []
+	var cell := ""
+	var quoted := false
+	var i := 0
+	while i < line.length():
+		var ch := line[i]
+		if quoted and ch == "\"" and i + 1 < line.length() and line[i + 1] == "\"":
+			cell += ch # a doubled quote stands for one
+			i += 1
+		elif ch == "\"":
+			quoted = not quoted
+		elif ch == sep and not quoted:
+			row.append(cell.strip_edges())
+			cell = ""
+		else:
+			cell += ch
+		i += 1
+	row.append(cell.strip_edges())
+	return row
 
 static func _err(msg: String) -> Dictionary:
 	return {"error": msg}

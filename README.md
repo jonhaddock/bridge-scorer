@@ -2,7 +2,7 @@
 
 Scores duplicate bridge matchpoint pairs events on a Mac. Built for macOS 11 (Big Sur) and later, on Intel and Apple silicon.
 
-**Help with:** [opening the app](#open-the-app) · [updates](#updates) · [scoring an event](#score-an-event) · [results files](#where-results-are-saved) · [seasons](#seasons) · [movements](#movements) · [importing a movement](#import-a-movement-from-a-csv-file) · [your data](#your-data) · [Firebase setup](#cloud-sync-with-firebase) · [Firebase access rules](#access-rules) · [Firebase problems](#if-something-goes-wrong)
+**Help with:** [opening the app](#open-the-app) · [updates](#updates) · [scoring an event](#score-an-event) · [results files](#where-results-are-saved) · [seasons](#seasons) · [movements](#movements) · [importing a movement](#import-a-movement-from-a-csv-file) · [exporting a movement](#export-a-movement) · [your data](#your-data) · [Firebase setup](#cloud-sync-with-firebase) · [Firebase access rules](#access-rules) · [Firebase problems](#if-something-goes-wrong)
 
 **Help**, at the bottom of the app's sidebar, opens the part of this page about the screen you are on.
 
@@ -107,9 +107,14 @@ Round,Table,NS,EW,Set
 - The table is required, with those five headings and one line for each table in each round. Lines can be in any order, and an idle table is left out.
 - NS and EW are pair numbers. In an arrow-switched round, put the pair actually sitting North-South under NS.
 - Set is the board set, not the board number. Sets are numbered from 1.
+- Every round needs at least one line. If a round is meant to be blank, add a line above the table with the number of rounds, such as `Rounds,5`.
 - The lines above the table are optional. Without them, the name comes from the file, and the numbers of tables and sets come from the table. Boards per set is set to 4 for you to check.
 - `Winners,1` gives one overall winner.
 - A file with only Set, NS and EW can be imported if it matches a standard movement exactly. Otherwise it needs rounds and tables.
+
+## Export a movement
+
+In Custom movements, click **Export…** beside a movement and choose where to save it. The file is in the format above, so it can be imported on another computer or sent to someone else who uses the app. It holds the movement only, with no players or scores.
 
 ## How it scores
 
