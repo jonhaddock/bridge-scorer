@@ -11,8 +11,9 @@ static func pair_present(event: Dictionary, n: int) -> bool:
 	var p: Array = event.pairs[n - 1]
 	return p[0] != 0 or p[1] != 0
 
-## Every result the movement expects, in round then table order. Sit-outs are left out.
-static func schedule(event: Dictionary) -> Array:
+## Every result the movement expects, in round then table order. Sit-outs are left out,
+## unless asked for: then a pair with no opponents gets its boards too, marked as a sit-out.
+static func schedule(event: Dictionary, with_sit_outs := false) -> Array:
 	var out := []
 	var m = event.movement
 	if m == null:
@@ -20,11 +21,12 @@ static func schedule(event: Dictionary) -> Array:
 	for r in m.rounds.size():
 		for t in m.rounds[r].size():
 			var c: Array = m.rounds[r][t]
-			if c[2] == 0 or not pair_present(event, c[0]) or not pair_present(event, c[1]):
+			var here := int(pair_present(event, c[0])) + int(pair_present(event, c[1]))
+			if c[2] == 0 or here < (1 if with_sit_outs else 2):
 				continue
 			for b in Movement.board_numbers(m, c[2]):
 				out.append({"round": r + 1, "table": t + 1, "board": b, "ns": c[0], "ew": c[1],
-					"key": key(r + 1, t + 1, b)})
+					"key": key(r + 1, t + 1, b), "sit_out": here < 2})
 	return out
 
 static func compute(event: Dictionary) -> Dictionary:
