@@ -1,7 +1,7 @@
 class_name Exporter
 ## Writes results and table cards as web pages (to print or save as PDF) and spreadsheets.
 
-const CSS := "body{font:14px -apple-system,Helvetica,Arial,sans-serif;color:#1c2b26;margin:32px;max-width:960px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:28px 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:4px 0;color:#53635d}table{border-collapse:collapse;width:100%}th{text-align:left;font-size:12px;color:#53635d;border-bottom:2px solid #1f6b52;padding:4px 8px}td{border-bottom:1px solid #dde4e1;padding:4px 8px}.n{text-align:right;font-variant-numeric:tabular-nums}.b{break-inside:avoid}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.key{columns:2;column-gap:28px}.key b{display:inline-block;width:24px}.new{break-before:page}@media print{body{margin:0;font-size:11px}}"
+const CSS := "body{font:14px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:#1c2b26;margin:32px;max-width:960px}h1{font-size:24px;margin:0}h2{font-size:17px;margin:28px 0 8px}h3{font-size:14px;margin:18px 0 6px}p{margin:4px 0;color:#53635d}table{border-collapse:collapse;width:100%}th{text-align:left;font-size:12px;color:#53635d;border-bottom:2px solid #1f6b52;padding:4px 8px}td{border-bottom:1px solid #dde4e1;padding:4px 8px}.n{text-align:right;font-variant-numeric:tabular-nums}.b{break-inside:avoid}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}.key{columns:2;column-gap:28px}.key b{display:inline-block;width:24px}.new{break-before:page}@media print{body{margin:0;font-size:11px}}"
 
 ## Where results go: the folder chosen in Settings, or the usual one.
 static func folder() -> String:

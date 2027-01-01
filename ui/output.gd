@@ -2,6 +2,8 @@ class_name Output
 extends HBoxContainer
 ## Saves printouts and spreadsheets, opens them, and shows where they went in case nothing opens.
 
+const SHOW := {"macOS": "Show in Finder", "Windows": "Show in File Explorer"}
+
 var app
 
 func send(files: Dictionary, open: String) -> void:
@@ -27,10 +29,10 @@ func send(files: Dictionary, open: String) -> void:
 
 func show_saved(dir: String, file: String) -> void:
 	Ui.clear(self)
-	var home := OS.get_environment("HOME")
+	var home := OS.get_environment("USERPROFILE" if OS.get_name() == "Windows" else "HOME").replace("\\", "/")
 	var shown := dir.trim_prefix(home + "/") if home != "" else dir
 	add_child(Ui.label("Saved as %s in %s" % [file, shown.replace("/", " > ")], Ui.MUTED, 13, true))
-	add_child(Ui.button("Show in Finder", func(): OS.shell_show_in_file_manager(dir.path_join(file))))
+	add_child(Ui.button(SHOW.get(OS.get_name(), "Show in folder"), func(): OS.shell_show_in_file_manager(dir.path_join(file))))
 
 func pdf_tick() -> CheckBox:
 	var tick := CheckBox.new()

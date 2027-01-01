@@ -591,9 +591,9 @@ func updates() -> void:
 	var zip := PackedByteArray([1, 2, 3])
 	var release := func(tag: String, name: String, url: String, digest: String) -> String:
 		return JSON.stringify({"tag_name": tag, "body": null, "assets": [{"name": "other.txt"}, {"name": name, "browser_download_url": url, "digest": digest, "size": 3}]})
-	var good := "https://github.com/me/app/releases/download/v9.1/Bridge-Scorer-Mac.zip"
-	eq(Updater.read_release(release.call("v9.1", Updater.ASSET, good, "sha256:ab")).get("version"), "9.1", "reads a release")
-	for bad in [["v9.1", "x.zip", good, "sha256:ab"], ["latest", Updater.ASSET, good, "sha256:ab"], ["v9.1", Updater.ASSET, "https://elsewhere.example/a.zip", "sha256:ab"], ["v9.1", Updater.ASSET, good, ""]]:
+	var good := "https://github.com/me/app/releases/download/v9.1/" + Updater.asset
+	eq(Updater.read_release(release.call("v9.1", Updater.asset, good, "sha256:ab")).get("version"), "9.1", "reads a release")
+	for bad in [["v9.1", "x.zip", good, "sha256:ab"], ["latest", Updater.asset, good, "sha256:ab"], ["v9.1", Updater.asset, "https://elsewhere.example/a.zip", "sha256:ab"], ["v9.1", Updater.asset, good, ""]]:
 		eq(Updater.read_release(release.callv(bad)), {}, "refuses release %s" % [bad])
 	for bad in ["", "[]", "{}", "<html>"]:
 		eq(Updater.read_release(bad), {}, "refuses answer " + bad)
@@ -624,16 +624,16 @@ func updates() -> void:
 	var ask := "/repos/me/app/releases/latest"
 	await Updater.check()
 	ok(Updater.state == Updater.FAILED and "published" in Updater.problem, "nothing published")
-	var file := here + "/me/app/releases/download/v9.1/" + Updater.ASSET
-	replies[ask] = [200, release.call("v" + Updater.version(), Updater.ASSET, file, "sha256:ab").to_utf8_buffer()]
+	var file := here + "/me/app/releases/download/v9.1/" + Updater.asset
+	replies[ask] = [200, release.call("v" + Updater.version(), Updater.asset, file, "sha256:ab").to_utf8_buffer()]
 	await Updater.check()
 	eq(Updater.state, Updater.CURRENT, "up to date")
-	replies[ask] = [200, release.call("v9.1", Updater.ASSET, file, "sha256:ab").to_utf8_buffer()]
+	replies[ask] = [200, release.call("v9.1", Updater.asset, file, "sha256:ab").to_utf8_buffer()]
 	await Updater.check()
 	eq(Updater.state, Updater.AVAILABLE, "new version found")
 	await Updater.download()
 	ok(Updater.state == Updater.FAILED and "didn't finish" in Updater.problem, "missing download")
-	replies["/me/app/releases/download/v9.1/" + Updater.ASSET] = [200, zip]
+	replies["/me/app/releases/download/v9.1/" + Updater.asset] = [200, zip]
 	await Updater.download()
 	ok(Updater.state == Updater.FAILED and "damaged" in Updater.problem, "damaged download refused")
 	serving[0] = false
@@ -649,7 +649,8 @@ func updates() -> void:
 	eq(Updater.swap(w.path_join("new.app"), w.path_join("old.app"), w.path_join("aside.app")), "", "swaps")
 	eq(here_now.call(), "new.app", "new app in place")
 	eq(FileAccess.get_file_as_string(w.path_join("aside.app/name")), "old.app", "old app kept aside")
-	OS.execute("/bin/rm", ["-rf", w])
+	Updater._clear(w)
+	ok(not DirAccess.dir_exists_absolute(w), "cleared away")
 
 ## tools/test_sync.sh checks the rest of cloud sync, with the Firebase emulators.
 func merging() -> void:

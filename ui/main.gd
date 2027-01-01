@@ -14,6 +14,7 @@ var closing := false
 var viewed := {} # club id -> season shown: ALL, 0 for events without one, or its id
 
 const ALL := -1
+const LEAST := Vector2i(1140, 620) # the smallest window that everything fits in
 
 func _ready() -> void:
 	theme = Ui.theme()
@@ -52,6 +53,8 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	var t := Timer.new()
 	t.timeout.connect(func():
+		if OS.get_name() == "Windows": # says nothing when the window moves to a screen with another scale
+			_fit_scale()
 		if behind:
 			_catch_up())
 	add_child(t)
@@ -64,7 +67,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_ABOUT and is_inside_tree():
 		go("about")
 	if what == NOTIFICATION_WM_DPI_CHANGE and is_inside_tree():
-		get_window().content_scale_factor = DisplayServer.screen_get_scale(get_window().current_screen)
+		_fit_scale()
 
 ## Sends the last changes before closing, but doesn't wait long for a slow connection. Then installs an update that is waiting.
 func _close() -> void:
@@ -128,13 +131,35 @@ func _show_cloud() -> void:
 	cloud_line.visible = cloud_line.text != ""
 	cloud_line.add_theme_color_override("font_color", Ui.RED if Sync.status == Sync.PROBLEM else Ui.MUTED)
 
+func _fit_scale() -> void:
+	var w := get_window()
+	var s := _screen_scale(w.current_screen)
+	if s != w.content_scale_factor or w.min_size == Vector2i.ZERO:
+		w.content_scale_factor = s
+		w.min_size = Vector2i(Vector2(LEAST) * s)
+
+## Only Macs and some Linux desktops tell Godot the scale. Windows gives it as dots per inch, where 96 is normal.
+func _screen_scale(screen: int) -> float:
+	var s := DisplayServer.screen_get_scale(screen)
+	var dpi := DisplayServer.screen_get_dpi(screen)
+	var size := DisplayServer.screen_get_size(screen)
+	match OS.get_name():
+		"macOS":
+			return s
+		"Windows":
+			s = dpi / 96.0
+		_: # here it is worked out from the screen's size, so only trust it for a clearly dense screen
+			if s == 1.0 and dpi >= 192 and size.y >= 1400:
+				s = 2.0
+	# The whole window has to fit, with room for the title and task bars.
+	return clampf(s, 1.0, maxf(1.0, minf(size.x / float(LEAST.x), size.y / float(LEAST.y + 90))))
+
 ## Retina screens report sizes in real pixels, so enlarge everything to match.
 func _scale_window() -> void:
 	var w := get_window()
-	var s := DisplayServer.screen_get_scale(w.current_screen)
+	_fit_scale()
+	var s := w.content_scale_factor
 	var area := DisplayServer.screen_get_usable_rect(w.current_screen)
-	w.content_scale_factor = s
-	w.min_size = Vector2i(Vector2(1140, 620) * s)
 	if s > 1.0:
 		w.size = Vector2i(mini(int(1280 * s), area.size.x), mini(int(800 * s), area.size.y - int(40 * s)))
 		w.position = area.position + (area.size - w.size) / 2
@@ -177,7 +202,7 @@ func save() -> void:
 		saving_failed = false
 	elif not saving_failed:
 		saving_failed = true
-		tell("Your last change couldn't be saved to disk. Check that the Mac has free space, then make the change again.")
+		tell("Your last change couldn't be saved to disk. Check that this computer has free space, then make the change again.")
 
 func _fill_side() -> void:
 	Ui.clear(side)
@@ -296,7 +321,7 @@ func open_path(path: String) -> void:
 	if OS.get_name() == "macOS":
 		failed = OS.execute("/usr/bin/open", [path]) != 0 # says whether it worked; shell_open doesn't
 	else:
-		failed = OS.shell_open(path) != OK
+		failed = OS.shell_open(path.replace("/", "\\") if OS.get_name() == "Windows" else path) != OK
 	if failed:
 		tell("This couldn't be opened, but it is saved here:\n%s" % path)
 
@@ -353,7 +378,7 @@ func restart_to_update() -> void:
 	get_viewport().gui_release_focus()
 	if not Store.save():
 		saving_failed = true
-		tell("Your last change couldn't be saved to disk, so the update was not installed. Check that the Mac has free space, then try again.")
+		tell("Your last change couldn't be saved to disk, so the update was not installed. Check that this computer has free space, then try again.")
 	elif Updater.install():
 		Updater.open_after_quit()
 		get_tree().quit()

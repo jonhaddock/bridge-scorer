@@ -1,7 +1,7 @@
 class_name Net
 ## Helps when one computer can't make a connection that others can.
 
-## Godot trusts the certificates that came with macOS, and an old Mac's list can lack newer ones.
+## Godot trusts the certificates that came with the computer, and an old one's list can lack newer ones.
 ## This is Mozilla's list, from https://curl.se/docs/caextract.html.
 static var bundle := "res://certs/ca-bundle.crt"
 
