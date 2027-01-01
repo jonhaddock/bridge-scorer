@@ -24,20 +24,20 @@ jobs:
           unzip -q Godot_v${GODOT_VERSION}_linux.x86_64.zip
           to=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
           mkdir -p $to
-          unzip -qj Godot_v${GODOT_VERSION}_export_templates.tpz templates/macos.zip templates/version.txt -d $to
+          unzip -qj Godot_v${GODOT_VERSION}_export_templates.tpz templates/macos.zip templates/windows_release_x86_64.exe templates/linux_release.x86_64 templates/version.txt -d $to
           echo "GODOT=$HOME/godot/Godot_v${GODOT_VERSION}_linux.x86_64" >> $GITHUB_ENV
       - name: Run the checks
         run: |
           $GODOT --headless --path . --import
           timeout 300 $GODOT --headless --path . res://tests/run_tests.tscn
-      - name: Build the app, and an old version to update from
+      - name: Build the apps, and old versions to update from
         run: |
-          tools/build.sh build/Bridge-Scorer-Mac.zip
-          tools/build.sh build/old.zip http://127.0.0.1:8765
+          tools/build.sh build
+          tools/build.sh build/old http://127.0.0.1:8765
       - uses: actions/upload-artifact@v4
         with:
           name: app
-          path: build/*.zip
+          path: build
   update-on-mac:
     needs: build
     runs-on: macos-latest
@@ -46,9 +46,44 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: app, path: build }
-      - run: tools/test_update_mac.sh build/old.zip build/Bridge-Scorer-Mac.zip 8765
+      - run: tools/test_update_mac.sh build/old/Bridge-Scorer-Mac.zip build/Bridge-Scorer-Mac.zip 8765
+  update-on-windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: build }
+      - name: Run the checks on Windows
+        shell: bash
+        run: |
+          mkdir ~/godot && cd ~/godot
+          from=https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION
+          curl -sSfLO $from/Godot_v${GODOT_VERSION}_win64.exe.zip
+          curl -sSfL $from/SHA512-SUMS.txt | grep -E " +Godot_v${GODOT_VERSION}_win64.exe.zip$" | sha512sum -c
+          unzip -q Godot_v${GODOT_VERSION}_win64.exe.zip
+          cd - && godot=~/godot/Godot_v${GODOT_VERSION}_win64_console.exe
+          $godot --headless --path . --import
+          timeout 300 $godot --headless --path . res://tests/run_tests.tscn
+          rm -rf "$APPDATA/Godot/app_userdata/Bridge Scorer"
+      - run: pip install pillow
+      - run: python tools/test_update.py build/old/Bridge-Scorer-Windows.zip build/Bridge-Scorer-Windows.zip 8765 window.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows-picture, path: window.png }
+  update-on-linux:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: build }
+      - run: sudo apt-get update -q && sudo apt-get install -yq xvfb python3-xlib
+      - run: xvfb-run -s "-screen 0 1440x900x24" /usr/bin/python3 tools/test_update.py build/old/Bridge-Scorer-Linux.zip build/Bridge-Scorer-Linux.zip 8765
   release:
-    needs: [build, update-on-mac]
+    needs: [build, update-on-mac, update-on-windows, update-on-linux]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -68,4 +103,4 @@ jobs:
           fi
           awk -v want="## $version" '$0 == want {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "CHANGELOG.md says nothing about $version."; exit 1; }
-          gh release create "v$version" build/Bridge-Scorer-Mac.zip --target "$GITHUB_SHA" --title "Bridge Scorer $version" --notes-file notes.md
+          gh release create "v$version" build/Bridge-Scorer-Mac.zip build/Bridge-Scorer-Windows.zip build/Bridge-Scorer-Linux.zip --target "$GITHUB_SHA" --title "Bridge Scorer $version" --notes-file notes.md

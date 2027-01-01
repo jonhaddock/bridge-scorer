@@ -163,7 +163,7 @@ func _load_old() -> void:
 				for e in c.events:
 					e.season = 0
 			if not save():
-				_problems.append("Your older data file is open, but couldn't be saved as separate files. Check that the Mac has free space.")
+				_problems.append("Your older data file is open, but couldn't be saved as separate files. Check that this computer has free space.")
 				return
 			# Kept, but renamed so that it can never replace newer data.
 			for old in [old_path, old_path + ".bak"]:

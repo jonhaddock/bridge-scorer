@@ -1,19 +1,61 @@
 # Bridge Scorer
 
-Scores duplicate bridge matchpoint pairs events on a Mac. Built for macOS 11 (Big Sur) and later, on Intel and Apple silicon.
+Scores duplicate bridge matchpoint pairs events, and prints or saves the results. For Mac, Windows and Linux.
 
-**Help with:** [opening the app](#open-the-app) · [updates](#updates) · [scoring an event](#score-an-event) · [results files](#where-results-are-saved) · [seasons](#seasons) · [movements](#movements) · [importing a movement](#import-a-movement-from-a-csv-file) · [exporting a movement](#export-a-movement) · [your data](#your-data) · [Firebase setup](#cloud-sync-with-firebase) · [Firebase access rules](#access-rules) · [Firebase problems](#if-something-goes-wrong)
+| Your computer | Needs | Download |
+|---|---|---|
+| Mac | macOS 11 (Big Sur) or later, Intel or Apple silicon | [Bridge-Scorer-Mac.zip](https://github.com/jonhaddock/bridge-scorer/releases/latest/download/Bridge-Scorer-Mac.zip) |
+| Windows | 64-bit Windows 10 or later | [Bridge-Scorer-Windows.zip](https://github.com/jonhaddock/bridge-scorer/releases/latest/download/Bridge-Scorer-Windows.zip) |
+| Linux | 64-bit Intel or AMD, and a desktop | [Bridge-Scorer-Linux.zip](https://github.com/jonhaddock/bridge-scorer/releases/latest/download/Bridge-Scorer-Linux.zip) |
+
+These always give the latest version. Then follow the steps for [Mac](#install-on-a-mac), [Windows](#install-on-windows) or [Linux](#install-on-linux): the first time you open it, your computer may warn you, because the app isn't registered with Apple or Microsoft.
+
+**Help with:** [installing](#install-on-a-mac) · [updates](#updates) · [scoring an event](#score-an-event) · [results files](#where-results-are-saved) · [seasons](#seasons) · [movements](#movements) · [importing a movement](#import-a-movement-from-a-csv-file) · [exporting a movement](#export-a-movement) · [your data](#your-data) · [Firebase setup](#cloud-sync-with-firebase) · [Firebase access rules](#access-rules) · [Firebase problems](#if-something-goes-wrong)
 
 **Help**, at the bottom of the app's sidebar, opens the part of this page about the screen you are on.
 
-## Open the app
+## Install on a Mac
 
-1. Download `Bridge-Scorer-Mac.zip` from the latest release on GitHub. Double-click it, then drag **Bridge Scorer** into Applications.
-2. Double-click the app. macOS will refuse the first time, because the app isn't registered with Apple.
+1. Download [Bridge-Scorer-Mac.zip](https://github.com/jonhaddock/bridge-scorer/releases/latest/download/Bridge-Scorer-Mac.zip). Double-click it, then drag **Bridge Scorer** into Applications.
+2. Double-click the app. macOS will refuse the first time.
 3. Open the Apple menu > System Settings > Privacy & Security, scroll down to Security, and click **Open Anyway**. On macOS 12 and earlier, it is System Preferences > Security & Privacy > General. This button only shows for about an hour after step 2.
 4. Enter your Mac password. After that the app opens normally.
 
 If macOS asks whether Bridge Scorer may use your Documents folder, allow it: that is where results are saved unless you choose another folder.
+
+To remove the app, drag it from Applications to the Bin.
+
+## Install on Windows
+
+1. Download [Bridge-Scorer-Windows.zip](https://github.com/jonhaddock/bridge-scorer/releases/latest/download/Bridge-Scorer-Windows.zip). In your Downloads folder, right-click it and choose **Extract All**. Don't open the app from inside the zip, because it couldn't update itself there.
+2. Move **Bridge Scorer** to a folder of your own where it can stay, such as one in Documents. Avoid Program Files, where the app isn't allowed to update itself.
+3. Double-click it. If Windows says **Windows protected your PC**, click **More info**, then **Run anyway**. This is normally only asked once.
+4. To find it easily, right-click it and choose **Pin to Start**, or right-click its button on the taskbar while it is open and pin it there.
+
+If Windows 11 says that **Smart App Control** blocked it, there is no way to allow just one app. It would have to be turned off for the whole computer, so read [Microsoft's explanation](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) before deciding.
+
+If a firewall asks, the app needs the internet only for updates and [cloud sync](#cloud-sync-with-firebase).
+
+To remove the app, delete the file.
+
+## Install on Linux
+
+1. Download [Bridge-Scorer-Linux.zip](https://github.com/jonhaddock/bridge-scorer/releases/latest/download/Bridge-Scorer-Linux.zip) and extract it into a folder of your own, such as one in your home folder. The app can't update itself in a folder that only an administrator can change.
+2. Double-click **Bridge Scorer**. If nothing happens, right-click it and choose **Run as a Program** (its name varies).
+3. If that isn't offered, open the file's Properties and allow it to run as a program.
+
+Or do it all in a terminal:
+
+```
+mkdir -p ~/BridgeScorer && cd ~/BridgeScorer
+wget https://github.com/jonhaddock/bridge-scorer/releases/latest/download/Bridge-Scorer-Linux.zip
+unzip Bridge-Scorer-Linux.zip
+"./Bridge Scorer"
+```
+
+The app uses X11, or XWayland on a Wayland desktop, which most desktops include. It was tested on Ubuntu.
+
+To remove the app, delete the file.
 
 ## Updates
 
@@ -23,15 +65,17 @@ Each time the app opens, it looks on GitHub for a new version. **About and updat
 - **Install it when I quit** downloads it quietly and puts it in place when you close the app.
 - **Do nothing until I check** never looks by itself.
 
-Your clubs, events and settings are kept. Nothing about them is sent: the app only asks GitHub for the latest version. macOS may ask again whether the app may use your Documents folder.
+Your clubs, events and settings are kept. Nothing about them is sent: the app only asks GitHub for the latest version. On a Mac, macOS may ask again whether the app may use your Documents folder.
+
+If the app says it can't replace itself, download the new version from GitHub and put it in place of the old one. Your data is kept somewhere else, so it isn't affected.
 
 ## Score an event
 
 1. Add your club, then its members (one by one, or paste a list).
 2. Under Events, create an event. Type the date or pick it from the calendar beside it. **Change date** and **Rename** at the top of the event correct it later. Click members in partner order, or drag them into place. Drag a player onto another to swap them, or a pair by its number (≡) to swap seats. Dragging back to the members list takes someone out.
 3. Set the number of tables and boards, and choose a movement.
-4. Enter scores by board or by table and round. Press Return or the Down key to go to the next one, and Up to go back a line. When a pair has no opponents, its boards show greyed out as Not played, and there is nothing to type for them.
-5. On the Results page, print any of these. Each opens in your web browser, ready to print. Tick **Print straight to PDF** to make an A4 PDF file instead, which opens in Preview. The app remembers your choice, and it applies to the table cards too.
+4. Enter scores by board or by table and round. Press Return (Enter) or the Down key to go to the next one, and Up to go back a line. When a pair has no opponents, its boards show greyed out as Not played, and there is nothing to type for them.
+5. On the Results page, print any of these. Each opens in your web browser, ready to print. Tick **Print straight to PDF** to make an A4 PDF file instead, which opens in the program you use for PDFs. The app remembers your choice, and it applies to the table cards too.
    - **Print ranking**: the final placings.
    - **Print boards**: every result on each board, with matchpoints.
    - **Print ranking and boards**: both in one document, with the ranking first and the boards starting on a new page.
@@ -52,7 +96,7 @@ What you can type for a score:
 
 ### Where results are saved
 
-Results go to Documents > Bridge Scorer. To use another folder, open **Settings** and press **Choose folder…**. Each computer has its own setting. After you press a print button, the app shows where the file is, with a **Show in Finder** button.
+Results go to Documents > Bridge Scorer. To use another folder, open **Settings** and press **Choose folder…**. Each computer has its own setting. After you press a print button, the app shows where the file is, with a button to show it in Finder, File Explorer or your file manager.
 
 Each file's name starts with the date and the name of the event or season:
 
@@ -124,7 +168,7 @@ In Custom movements, click **Export…** beside a movement and choose where to s
 
 ## Your data
 
-**Show data folder** in the app opens a folder with:
+Your data is separate from the app, so updating, moving or deleting the app leaves it alone. **Show data folder** in the app opens a folder with:
 
 - `clubs`: one file for each club, with its name, members and seasons.
 - `events`: one file for each event, with its players, movement and scores.
@@ -132,6 +176,16 @@ In Custom movements, click **Export…** beside a movement and choose where to s
 - `deleted`: the files of events you deleted. To bring one back, quit the app, drag the file into `events` and open the app again.
 
 Entering a score only writes that event's file. Beside each file is a `.bak`, which is the save before the last one. If a file is damaged, the app opens its `.bak` and tells you. Each event also keeps its players' names, so a lost club file can be rebuilt from its events.
+
+The folder is here:
+
+| System | Data folder |
+|---|---|
+| Mac | `~/Library/Application Support/Godot/app_userdata/Bridge Scorer/data` |
+| Windows | `%APPDATA%\Godot\app_userdata\Bridge Scorer\data` |
+| Linux | `~/.local/share/godot/app_userdata/Bridge Scorer/data` |
+
+To move to another computer, of any kind, open the app there once and quit it. Then copy the contents of this folder into the one there. If you chose a results folder, choose it again in Settings. To use several computers at once, set up cloud sync instead.
 
 These files are all on one disk, so copy the whole folder somewhere else now and then.
 
@@ -220,7 +274,7 @@ Start with the computer that has your data, and copy its data folder somewhere s
 | Firebase doesn't recognise the key | Press **Turn off cloud sync**, then do step 5 again with a fresh copy. |
 | Firebase can't be reached | Carry on scoring: changes are sent when it is back. The rest of the message says what failed; the next lines say what to check. |
 | … couldn't be looked up | Check the internet connection. If websites open, a DNS filter, parental control or security app may be blocking the address. |
-| … didn't answer | See whether a firewall, security app or VPN blocks Bridge Scorer, and try without it or on another network, such as a phone's. The app doesn't use a proxy that is set in macOS. |
+| … didn't answer | See whether a firewall, security app or VPN blocks Bridge Scorer, and try without it or on another network, such as a phone's. The app doesn't use a proxy that is set in the computer's settings. |
 | A secure connection couldn't be made | Check the computer's date, time and time zone. If they are right, a security app, VPN or work network is probably inspecting secure connections. Exempt `googleapis.com` or Bridge Scorer from that. |
 | Something else answered | The Wi-Fi has a sign-in page. Open any website and sign in there. |
 | Today's free Firebase allowance is used up | Carry on scoring. Syncing starts again the next day. |
@@ -241,16 +295,18 @@ Whatever it says, your scores are still saved on your computer.
 
 1. Download Godot 4.6.3 (standard version) from https://godotengine.org/download/archive/4.6.3-stable/. Newer versions build apps that need macOS 13 on Apple silicon Macs.
 2. Download this repository. In Godot, choose Import and pick `project.godot`.
-3. Press the play button. To build a new app, use Project > Export > macOS.
+3. Press the play button. To build a new app, use Project > Export and pick the system. On Linux, `tools/build.sh build` makes all three downloads.
 
 Scoring is in `scripts/`, screens are in `ui/`. Run the checks with
 `godot --headless --path . res://tests/run_tests.tscn`. `tools/test_sync.sh` checks cloud sync against Firebase's emulators on your own computer.
 
 ## Publish a new version
 
-1. Change `config/version` in `project.godot`, and both version lines in `export_presets.cfg`.
+1. Change `config/version` in `project.godot`, and both Mac version lines in `export_presets.cfg`.
 2. Write what's new in `CHANGELOG.md`, under a heading with the version, in place of what was there. The app shows this to people before they update.
-3. Push to `main`. GitHub runs the checks, builds the Mac app, tries an update on a Mac, and publishes the release if that version isn't out yet.
+3. Push to `main`. GitHub runs the checks, builds the three apps, tries an update on a Mac, a Windows and a Linux computer, and publishes the release if that version isn't out yet.
+
+Keep the names of the three zip files. The app looks for the one for its own system, and the download links above use them too.
 
 The app looks for updates in the repository named under `[updates]` in `project.godot`. Releases have to be public.
 
